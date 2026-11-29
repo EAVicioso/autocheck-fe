@@ -1,9 +1,9 @@
 import { expect, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import type { Pago, Session, Vehiculo } from "../../src/shared/api/contract.generated";
+import type { Inspeccion, Pago, Session, Vehiculo } from "../../src/shared/api/contract.generated";
 import { actors, ids } from "./srs";
 
-const upstream = "http://127.0.0.1:3401";
+const upstream = "http://127.0.0.1:" + (process.env.AUTOCHECK_E2E_BACKEND_PORT ?? "3401");
 type Actor = keyof typeof actors;
 
 export function endpoint(path: string) { return upstream + path; }
@@ -67,4 +67,13 @@ export async function prepareAssignedAppointment(request: APIRequestContext, off
   });
   expect(assignment.status()).toBe(200);
   return { vehicle, payment, citizen };
+}
+
+export async function prepareInspection(request: APIRequestContext, offset: number) {
+  const context = await prepareAssignedAppointment(request, offset);
+  const inspector = await authorize(request, "inspector");
+  const inspection = await checked<Inspeccion>(await request.post(endpoint("/api/inspecciones"), {
+    headers: idem(inspector), data: { citaId: context.payment.citaId },
+  }), 201);
+  return { ...context, inspection, inspector };
 }

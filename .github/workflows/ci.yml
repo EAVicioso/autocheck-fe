@@ -51,7 +51,7 @@ jobs:
         run: |
           docker compose -f docker-compose.e2e.yml up --build -d
           curl --fail --retry 60 --retry-all-errors --retry-delay 2 http://127.0.0.1:3401/health/ready
-          curl --fail --retry 60 --retry-all-errors --retry-delay 2 http://127.0.0.1:3400/
+          curl --insecure --fail --retry 60 --retry-all-errors --retry-delay 2 https://127.0.0.1:3400/
       - run: npx playwright test
       - name: Collect Compose diagnostics
         if: failure()
