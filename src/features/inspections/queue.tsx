@@ -10,11 +10,12 @@ import { StartInspectionForm } from "./start-form";
 
 const size = 20;
 const queue = "/inspector";
+const pageLink = "inline-flex min-h-11 min-w-11 items-center underline";
 
 function PageLinks({ page, next, tab }: { page: number; next: boolean; tab: string }) {
   return <nav aria-label="Páginas de inspección" className="flex flex-wrap gap-4">
-    {page > 1 && <Link href={{ pathname: queue, query: { vista: tab, pagina: page - 1 } }}>Anterior</Link>}
-    {next && page < 500_000 && <Link href={{ pathname: queue, query: { vista: tab, pagina: page + 1 } }}>Siguiente</Link>}
+    {page > 1 && <Link className={pageLink} href={{ pathname: queue, query: { vista: tab, pagina: page - 1 } }}>Anterior</Link>}
+    {next && page < 500_000 && <Link className={pageLink} href={{ pathname: queue, query: { vista: tab, pagina: page + 1 } }}>Siguiente</Link>}
   </nav>;
 }
 

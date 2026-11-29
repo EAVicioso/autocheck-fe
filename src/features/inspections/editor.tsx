@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, Input, Select, Textarea } from "@/components/ui/controls";
+import { Modal } from "@/components/ui/dialog";
 import { AlertBanner } from "@/components/ui/feedback";
 import { FormField } from "@/components/ui/form-field";
 import { Card } from "@/components/ui/layout";
@@ -28,11 +29,26 @@ export function InspectionEditor({ initial, categories, subcategories }: {
   const [conflict, setConflict] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [pending, startTransition] = useTransition();
+  const inFlight = useRef(false);
   const router = useRouter();
   const form = useForm<DefectForm>({ resolver: zodResolver(defectListSchema), defaultValues: savedDefects(initial) });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "defectos" });
   const values = useWatch({ control: form.control, name: "defectos" });
   const dirty = form.formState.isDirty;
+  const savedValid = inspection.defectos != null && defectListSchema.safeParse(savedDefects(inspection)).success;
+
+  function mutate(action: () => Promise<InspectionActionResult>, message: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    startTransition(async () => {
+      try {
+        apply(await action(), message);
+      } finally {
+        setConfirm(false);
+        inFlight.current = false;
+      }
+    });
+  }
 
   function apply(result: InspectionActionResult, message: string) {
     if ("inspection" in result) {
@@ -57,12 +73,12 @@ export function InspectionEditor({ initial, categories, subcategories }: {
     <InspectionCounts {...inspection} />
     {feedback && <AlertBanner variant={feedback.error ? "error" : "notice"}>{feedback.message}</AlertBanner>}
     {inspection.estado === "CERRADA" ? <p>La inspección está cerrada. El resultado es definitivo.</p> :
-      <form className="space-y-4" method="post" onSubmit={form.handleSubmit((input) => {
-        if (pending || conflict || confirm) return;
-        startTransition(async () => {
-          apply(await saveDefects(inspection.id, inspection.version, input), "Registro guardado.");
-        });
-      })}>
+      <form className="space-y-4" method="post" noValidate onSubmit={(event) => {
+        void form.handleSubmit((input) => {
+          if (pending || conflict || confirm) return;
+          mutate(() => saveDefects(inspection.id, inspection.version, input), "Registro guardado.");
+        })(event);
+      }}>
         <fieldset className="space-y-4" disabled={pending || conflict || confirm}>
           {fields.length === 0 && <p>{inspection.defectos === null
             ? "Agrega los defectos observados o guarda el registro vacío para declarar cero defectos."
@@ -109,26 +125,22 @@ export function InspectionEditor({ initial, categories, subcategories }: {
               Agregar defecto
             </Button>
             <Button size="touch" type="submit">{pending ? "Procesando…" : "Guardar registro"}</Button>
-            <Button size="touch" variant="secondary" disabled={dirty || inspection.defectos === null}
+            <Button size="touch" variant="secondary" disabled={dirty || !savedValid}
               onClick={() => setConfirm(true)}>Cerrar inspección</Button>
           </div>
           {dirty && <p className="text-sm text-muted">Guarda los cambios antes de cerrar la inspección.</p>}
+          {!dirty && !savedValid && inspection.defectos !== null &&
+            <AlertBanner>Completa y guarda el registro antes de cerrar la inspección.</AlertBanner>}
         </fieldset>
         {conflict && <Button size="touch" variant="secondary" onClick={() => startTransition(() => router.refresh())}>
           Cargar la última versión
         </Button>}
-        {confirm && <section aria-labelledby="confirm-inspection" className="space-y-4 rounded-panel bg-surface p-6">
-          <h3 id="confirm-inspection" className="text-lg font-semibold">Confirmar resultado</h3>
-          <p>Confirma el cierre definitivo con el registro guardado.</p>
-          <div className="flex flex-wrap gap-4">
-            <Button size="touch" disabled={pending} onClick={() => startTransition(async () => {
-              const result = await closeInspection(inspection.id, inspection.version);
-              setConfirm(false);
-              apply(result, "Inspección cerrada.");
-            })}>Confirmar cierre</Button>
-            <Button size="touch" disabled={pending} variant="secondary" onClick={() => setConfirm(false)}>Volver</Button>
-          </div>
-        </section>}
       </form>}
+    <Modal open={confirm} title="Confirmar resultado" onClose={() => { if (!inFlight.current) setConfirm(false); }}>
+      <p className="mb-4">Confirma el cierre definitivo con el registro guardado.</p>
+      <Button size="touch" disabled={pending} onClick={() =>
+        mutate(() => closeInspection(inspection.id, inspection.version), "Inspección cerrada.")
+      }>Confirmar cierre</Button>
+    </Modal>
   </Card>;
 }

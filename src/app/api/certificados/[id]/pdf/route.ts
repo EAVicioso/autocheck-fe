@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/c
     return session.commit(new NextResponse(result.body, { headers: {
       "Cache-Control": "private, no-store",
       "Content-Type": "application/pdf",
-      "Content-Disposition": 'attachment; filename="certificado-' + id + '.pdf"',
+      "Content-Disposition": 'attachment; filename="AutoCheck-' + id + '.pdf"',
       "X-Content-Type-Options": "nosniff",
     } }));
   } catch (error) {

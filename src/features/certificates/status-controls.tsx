@@ -23,6 +23,6 @@ export function DownloadCertificate({ id }: { id: string }) {
   return <PdfDownloadButton load={async (signal) => {
     const response = await fetch("/api/certificados/" + encodeURIComponent(id) + "/pdf", { cache: "no-store", signal });
     if (!response.ok) throw new Error("No se pudo descargar el certificado.");
-    return { file: await response.blob(), filename: "certificado-" + id + ".pdf" };
+    return { file: await response.blob(), filename: "AutoCheck-" + id + ".pdf" };
   }} />;
 }

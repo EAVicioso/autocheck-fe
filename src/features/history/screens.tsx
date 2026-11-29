@@ -36,8 +36,8 @@ export async function VehicleHistoryIndex({ searchParams }: Pick<PageProps<"/ciu
       </Card></li>)}
     </ul> : <EmptyState message="No hay vehículos en esta página." />}
     <nav aria-label="Páginas de vehículos" className="flex gap-4">
-      {page > 1 && <Link href={historyPath + "?pagina=" + (page - 1)}>Anterior</Link>}
-      {items.length === pageSize && page < 500_000 && <Link href={historyPath + "?pagina=" + (page + 1)}>Siguiente</Link>}
+      {page > 1 && <Link className={linkStyle} href={historyPath + "?pagina=" + (page - 1)}>Anterior</Link>}
+      {items.length === pageSize && page < 500_000 && <Link className={linkStyle} href={historyPath + "?pagina=" + (page + 1)}>Siguiente</Link>}
     </nav>
   </>;
 }
@@ -47,17 +47,18 @@ export async function VehicleHistory({ params, searchParams }: PageProps<"/ciuda
   if (!inspectionIdSchema.safeParse(id).success) notFound();
   if (!await requireRole("Ciudadano")) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
   const filter = resultado === "Aprobado" || resultado === "Rechazado" ? resultado : undefined;
-  const marker = typeof cursor === "string" && cursor.length <= 1024 ? cursor : undefined;
+  const marker = typeof cursor === "string" && cursor.length > 0 && cursor.length <= 1024 ? cursor : undefined;
   const path = historyPath + "/" + id;
   const page = marker ? 1 : pageNumber(pagina);
   const response = await portalRequest("GET /api/vehiculos/{id}/historial", {
     params: { id },
     query: { cursor: marker, resultado: filter, pagina: page, tamano: pageSize },
   });
-  const history = response?.ok ? response.body : null;
-  // Older backend branches return only items and ignore the result filter.
-  const paginatedByOffset = history !== null && !Object.hasOwn(history, "siguienteCursor");
-  const inspections = history?.items.filter((item) => !paginatedByOffset || !filter || item.resultado === filter) ?? [];
+  if (!response?.ok) return <AlertBanner variant="error">{portalError(response)}</AlertBanner>;
+  const history = response.body;
+  // Older backend branches omit pagination metadata and may ignore the filter.
+  const paginatedByOffset = history.pagina !== null;
+  const inspections = history.items.filter((item) => !filter || item.resultado === filter);
   return <>
     <Link className={linkStyle} href={historyPath}>Volver a vehículos</Link>
     <PageHeader title="Inspecciones del vehículo" />
@@ -66,30 +67,28 @@ export async function VehicleHistory({ params, searchParams }: PageProps<"/ciuda
       { href: path + "?resultado=Aprobado", label: "Aprobadas", current: filter === "Aprobado" },
       { href: path + "?resultado=Rechazado", label: "Rechazadas", current: filter === "Rechazado" },
     ]} />
-    {history ? <>
-      {inspections.length === 0 && <EmptyState message={paginatedByOffset
-        ? "No hay inspecciones que coincidan en esta página." : "No hay inspecciones cerradas para este filtro."} />}
-      <ul className="grid gap-4 sm:grid-cols-2">{inspections.map((inspection) => <li key={inspection.id}>
-        <Card className="space-y-2">
-          <h2 className="font-semibold">{inspection.resultado ?? "Resultado pendiente"}</h2>
-          <p>{inspection.cierreUtc ? dominicanDateTime(inspection.cierreUtc) : "Fecha de cierre no disponible"}</p>
-          <InspectionCounts {...inspection} />
-          <Link className={linkStyle} href={inspectionPath + inspection.id}>Ver detalle</Link>
-        </Card>
-      </li>)}</ul>
-      <nav aria-label="Páginas del historial" className="flex flex-wrap gap-4">
-        {page > 1 && <Link className={linkStyle} href={{
-          pathname: path, query: { pagina: page - 1, resultado: filter },
-        }}>Anterior</Link>}
-        {history.siguienteCursor && <Link className={linkStyle} href={{
-          pathname: path, query: { cursor: history.siguienteCursor, resultado: filter },
-        }}>Siguiente página</Link>}
-        {paginatedByOffset && history.items.length === pageSize && page < 500_000 &&
-          <Link className={linkStyle} href={{ pathname: path, query: { pagina: page + 1, resultado: filter } }}>
-            Siguiente página
-          </Link>}
-      </nav>
-    </> : <AlertBanner variant="error">{portalError(response?.ok ? null : response)}</AlertBanner>}
+    {inspections.length === 0 && <EmptyState message={paginatedByOffset
+      ? "No hay inspecciones que coincidan en esta página." : "No hay inspecciones cerradas para este filtro."} />}
+    <ul className="grid gap-4 sm:grid-cols-2">{inspections.map((inspection) => <li key={inspection.id}>
+      <Card className="space-y-2">
+        <h2 className="font-semibold">{inspection.resultado ?? "Resultado pendiente"}</h2>
+        <p>{inspection.cierreUtc ? dominicanDateTime(inspection.cierreUtc) : "Fecha de cierre no disponible"}</p>
+        <InspectionCounts {...inspection} />
+        <Link className={linkStyle} href={inspectionPath + inspection.id}>Ver detalle</Link>
+      </Card>
+    </li>)}</ul>
+    <nav aria-label="Páginas del historial" className="flex flex-wrap gap-4">
+      {page > 1 && <Link className={linkStyle} href={{
+        pathname: path, query: { pagina: page - 1, resultado: filter },
+      }}>Anterior</Link>}
+      {history.siguienteCursor ? <Link className={linkStyle} href={{
+        pathname: path, query: { cursor: history.siguienteCursor, resultado: filter },
+      }}>Siguiente página</Link>
+      : paginatedByOffset && history.items.length === pageSize && page < 500_000 &&
+        <Link className={linkStyle} href={{ pathname: path, query: { pagina: page + 1, resultado: filter } }}>
+          Siguiente página
+        </Link>}
+    </nav>
   </>;
 }
 
@@ -116,6 +115,9 @@ export async function CitizenInspection({ params, searchParams }: PageProps<"/ci
         <li key={index}>{defect.descripcion} · {defect.severidad} · {defect.cantidad}</li>,
       )}</ul> : inspection.defectos && <p>Sin defectos registrados.</p>}
       {inspection.estado === "CERRADA" && inspection.resultado === "Aprobado" && <CertificateRequestForm inspectionId={id} />}
+      {inspection.estado === "CERRADA" && inspection.resultado === "Rechazado" && <Link className={linkStyle} href={{
+        pathname: "/ciudadano/citas/nueva", query: { inspeccionAnteriorId: id },
+      }}>Agendar reinspección</Link>}
       {inspection.inspeccionAnteriorId && <Link className={linkStyle} href={inspectionPath + inspection.inspeccionAnteriorId}>
         Ver inspección anterior
       </Link>}
@@ -129,9 +131,9 @@ export async function CitizenInspection({ params, searchParams }: PageProps<"/ci
           </Link>
         </li>)}</ul> : <EmptyState message="No hay reinspecciones vinculadas en esta página." />}
         <nav aria-label="Páginas de reinspecciones" className="flex flex-wrap gap-4">
-          {page > 1 && <Link href={inspectionPath + id + "?pagina=" + (page - 1)}>Anterior</Link>}
+          {page > 1 && <Link className={linkStyle} href={inspectionPath + id + "?pagina=" + (page - 1)}>Anterior</Link>}
           {related.body.items.length === pageSize && page < 500_000 &&
-            <Link href={inspectionPath + id + "?pagina=" + (page + 1)}>Siguiente</Link>}
+            <Link className={linkStyle} href={inspectionPath + id + "?pagina=" + (page + 1)}>Siguiente</Link>}
         </nav>
       </> : <AlertBanner variant="error">{portalError(related)}</AlertBanner>}
     </Card>
