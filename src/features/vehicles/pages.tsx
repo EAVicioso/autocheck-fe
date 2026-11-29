@@ -39,7 +39,7 @@ export function VehiclesPage({ page }: { page: unknown }) {
   }} />;
 }
 
-export function VehicleEditor({ id, booking = false }: { id?: string; booking?: boolean }) {
+export function VehicleEditor({ id }: { id?: string }) {
   if (id !== undefined && !uuid.safeParse(id).success) notFound();
 
   return <CitizenPage title={id ? "Editar vehículo" : "Registrar vehículo"} render={async ({ api }) => {
@@ -53,9 +53,9 @@ export function VehicleEditor({ id, booking = false }: { id?: string; booking?: 
       : { matricula: "", vin: "", anio: "", modeloId: "", colorId: "" };
 
     return <Card className="max-w-xl space-y-4 p-5">
-      <VehicleForm values={values} brands={brands} models={models} colors={colors} save={saveVehicle.bind(null, edit, booking)} />
+      <VehicleForm values={values} brands={brands} models={models} colors={colors} save={saveVehicle.bind(null, edit)} />
       {edit && <ArchiveVehicle archive={archiveVehicle.bind(null, edit)} />}
-      <ButtonLink href={booking ? "/ciudadano/citas/nueva" : path}>Volver</ButtonLink>
+      <ButtonLink href={path}>Volver</ButtonLink>
     </Card>;
   }} />;
 }

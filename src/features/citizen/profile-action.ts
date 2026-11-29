@@ -7,10 +7,10 @@ import { RequestFailure } from "@/shared/api/deadline";
 import type { Version } from "@/shared/api/contract.generated";
 
 export async function saveProfile(version: Version, input: unknown): Promise<Feedback> {
-  const { api } = await citizenContext();
   const data = profileForm.safeParse(input);
   if (!data.success) return rejected(400, null);
   try {
+    const { api } = await citizenContext();
     const result = await api.request("PATCH /api/usuarios/me", { body: { ...data.data, version } });
     if (!result.ok) {
       if (result.status === 401) redirect("/login?renovar=1");

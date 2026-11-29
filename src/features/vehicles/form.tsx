@@ -7,7 +7,7 @@ import { Button, Input, LabeledControl, Select } from "@/components/ui/controls"
 import { Modal } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { AlertBanner } from "@/components/ui/feedback";
-import type { Feedback } from "@/features/citizen/forms";
+import { unconfirmedChange, type Feedback } from "@/features/citizen/forms";
 import type { CatalogoItem } from "@/shared/api/contract.generated";
 import { vehicleForm, type VehicleValues } from "./validation";
 
@@ -20,14 +20,21 @@ export function VehicleForm({ values, brands, models, colors, save }: {
 }) {
   const [brand, setBrand] = useState(models.find((model) => model.id === values.modeloId)?.padreId ?? "");
   const [feedback, setFeedback] = useState<Feedback>();
+  const [actionError, setActionError] = useState(false);
   const { control, handleSubmit, setValue, setError, formState } = useForm({ defaultValues: values, resolver: zodResolver(vehicleForm) });
 
   return <form noValidate className="space-y-3" onSubmit={handleSubmit(async (data) => {
-    const next = await save(data);
-    for (const field of Object.keys(values) as (keyof VehicleValues)[]) {
-      if (next.fields?.[field]) setError(field, { message: next.fields[field] });
+    setActionError(false);
+    setFeedback(undefined);
+    try {
+      const next = await save(data);
+      for (const field of Object.keys(values) as (keyof VehicleValues)[]) {
+        if (next.fields?.[field]) setError(field, { message: next.fields[field] });
+      }
+      setFeedback(next);
+    } catch {
+      setActionError(true);
     }
-    setFeedback(next);
   })}>
     <fieldset disabled={formState.isSubmitting} className="space-y-3">
       <FormField name="matricula" label="Matrícula" control={control}>{(field) => <Input {...field} />}</FormField>
@@ -50,6 +57,7 @@ export function VehicleForm({ values, brands, models, colors, save }: {
       <Button type="submit">{formState.isSubmitting ? "Guardando…" : "Guardar vehículo"}</Button>
     </fieldset>
     {feedback && <AlertBanner variant={feedback.kind}>{feedback.message}</AlertBanner>}
+    {actionError && <AlertBanner variant="error">{unconfirmedChange}</AlertBanner>}
   </form>;
 }
 
@@ -57,18 +65,28 @@ export function ArchiveVehicle({ archive }: { archive(): Promise<Feedback> }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
+  const [actionError, setActionError] = useState(false);
   const running = useRef(false);
 
   return <><Button variant="danger" onClick={() => setOpen(true)}>Archivar vehículo</Button>
     <Modal open={open} onClose={() => { if (!running.current) setOpen(false); }} title="Archivar vehículo">
       <p className="mb-3">El vehículo dejará de aparecer en tus vehículos activos.</p>
       {feedback && <AlertBanner variant={feedback.kind}>{feedback.message}</AlertBanner>}
+      {actionError && <AlertBanner variant="error">{unconfirmedChange}</AlertBanner>}
       <Button variant="danger" disabled={pending} onClick={async () => {
         if (running.current) return;
         running.current = true;
         setPending(true);
-        try { setFeedback(await archive()); }
-        finally { running.current = false; setPending(false); }
+        setActionError(false);
+        setFeedback(undefined);
+        try {
+          setFeedback(await archive());
+        } catch {
+          setActionError(true);
+        } finally {
+          running.current = false;
+          setPending(false);
+        }
       }}>Confirmar archivo</Button>
     </Modal>
   </>;

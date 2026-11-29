@@ -9,6 +9,8 @@ export const profileForm = z.object({
 
 export type Feedback = { kind: "notice" | "error"; message: string; fields?: Record<string, string> };
 
+export const unconfirmedChange = "No se pudo confirmar el cambio. Consulta el estado antes de volver a enviar.";
+
 const conflicts: Record<string, string> = {
   REGISTRO_DUPLICADO: "Ya existe un vehículo con esa matrícula o VIN.",
   OPERACIONES_PENDIENTES: "El vehículo tiene operaciones pendientes y no se puede archivar.",
@@ -24,7 +26,7 @@ export function rejected(status: number, problem: Problem | null): Feedback {
     : status === 400 ? "Revisa los datos del formulario."
     : status === 403 || status === 404 ? "El recurso no está disponible."
     : status === 429 ? "Demasiados intentos. Espera antes de volver a enviar."
-    : "No se pudo confirmar el cambio. Consulta el estado antes de volver a enviar.";
+    : unconfirmedChange;
   return { kind: "error", message, fields };
 }
 
