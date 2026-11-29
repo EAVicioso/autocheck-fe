@@ -59,7 +59,7 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   const certificateId = new URL(page.url()).pathname.split("/").at(-1)!;
   const download = page.getByRole("button", { name: "Descargar PDF" });
   await expect(download).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByText(/prototipo académico sin validez legal/)).toBeVisible();
+  await expect(page.getByText(/prototipo académico sin validez legal/).filter({ visible: true })).toBeVisible();
   const downloaded = page.waitForEvent("download");
   await download.click();
   expect((await downloaded).suggestedFilename()).toBe("AutoCheck-" + certificateId + ".pdf");

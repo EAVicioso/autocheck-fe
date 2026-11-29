@@ -6,7 +6,7 @@ const backendPort = process.env.AUTOCHECK_E2E_BACKEND_PORT ?? "3401";
 const baseURL = (fullStack ? "https" : "http") + "://127.0.0.1:" + frontendPort;
 const backendURL = "http://127.0.0.1:" + backendPort;
 
-export default defineConfig({
+const config = defineConfig({
   testDir: "./e2e",
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
@@ -17,7 +17,7 @@ export default defineConfig({
         : { testMatch: ["**/autocheck.spec.ts", "**/section-c.spec.ts", "**/citizen.spec.ts"] }) },
     ...(fullStack ? [
       { name: "mobile-webkit", testMatch: ["**/auth-rbac.spec.ts", "**/citizen.spec.ts"], use: { ...devices["iPhone 13"] } },
-      { name: "inspector-tablet-touch", testMatch: ["**/auth-rbac.spec.ts", "**/inspection-certificate.spec.ts"],
+      { name: "inspector-tablet-touch", testMatch: "**/auth-rbac.spec.ts",
         use: { ...devices["Desktop Chrome"], viewport: { width: 1024, height: 768 }, hasTouch: true } },
     ] : []),
   ],
@@ -31,3 +31,8 @@ export default defineConfig({
     },
   ],
 });
+
+const tablet = config.projects?.find(({ name }) => name === "inspector-tablet-touch");
+if (tablet) tablet.testMatch = ["**/auth-rbac.spec.ts", "**/inspection-certificate.spec.ts"];
+
+export default config;
