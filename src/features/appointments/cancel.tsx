@@ -1,24 +1,38 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, LabeledControl, Textarea } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/dialog";
 import { AlertBanner } from "@/components/ui/feedback";
 import { CitizenRequestError, citizenRequest } from "@/features/payments/client";
 
-export function CancelAppointment({ id, reschedule }: { id: string; reschedule: string }) {
+export function CancelAppointment({ id, inicioUtc, reschedule }: { id: string; inicioUtc: string; reschedule: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"cancel" | "reschedule">();
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [message, setMessage] = useState("");
+  const [cutoff, setCutoff] = useState(false);
   const running = useRef(false);
   const attempt = useRef<{ key: string; motivo: string } | undefined>(undefined);
+  const startsAt = Date.parse(inicioUtc);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function checkDeadline() {
+      const remaining = startsAt - Date.now();
+      if (remaining > 0) timer = setTimeout(checkDeadline, Math.min(remaining, 2_147_483_647));
+      else setCutoff(true);
+    }
+    timer = setTimeout(checkDeadline, 0);
+    return () => clearTimeout(timer);
+  }, [startsAt]);
 
   function finish() {
     attempt.current = undefined;
+    setUncertain(false);
     setMode(undefined);
     if (mode === "reschedule") router.push(reschedule);
     else router.refresh();
@@ -31,6 +45,8 @@ export function CancelAppointment({ id, reschedule }: { id: string; reschedule: 
       return true;
     }
     if (result.estado !== "CONFIRMADA" || Date.parse(result.inicioUtc) <= Date.now()) {
+      attempt.current = undefined;
+      setUncertain(false);
       setMode(undefined);
       router.refresh();
       return true;
@@ -45,6 +61,10 @@ export function CancelAppointment({ id, reschedule }: { id: string; reschedule: 
     setMessage("");
     try {
       if (uncertain && await checkStatus()) return;
+      if (!(Date.now() < startsAt)) {
+        setCutoff(true);
+        return;
+      }
       attempt.current ??= { key: crypto.randomUUID(), motivo: reason.trim() };
       await citizenRequest({ action: "cancel", id, ...attempt.current });
       finish();
@@ -61,7 +81,9 @@ export function CancelAppointment({ id, reschedule }: { id: string; reschedule: 
         if (error instanceof CitizenRequestError && error.status === 409) {
           try {
             if (!await checkStatus()) setMessage("La cita tiene un conflicto con el estado vigente.");
-          } catch { /* The next attempt reconciles before writing. */ }
+          } catch (statusError) {
+            if (statusError instanceof CitizenRequestError && statusError.status === 401) router.replace("/login?renovar=1");
+          }
         }
       }
     } finally {
@@ -70,17 +92,20 @@ export function CancelAppointment({ id, reschedule }: { id: string; reschedule: 
     }
   }
 
+  if (cutoff && !mode && !pending && !uncertain) return null;
+
   return <>
-    <Button variant="danger" onClick={() => setMode("cancel")}>Cancelar cita</Button>
-    <Button variant="secondary" onClick={() => setMode("reschedule")}>Cambiar horario</Button>
+    <Button variant="danger" disabled={pending || cutoff && !uncertain} onClick={() => setMode("cancel")}>Cancelar cita</Button>
+    <Button variant="secondary" disabled={pending || cutoff && !uncertain} onClick={() => setMode("reschedule")}>Cambiar horario</Button>
     <Modal open={Boolean(mode)} title={mode === "reschedule" ? "Cambiar horario" : "Cancelar cita"}
       onClose={() => { if (!running.current) setMode(undefined); }}>
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void cancel(); }}>
         {mode === "reschedule" && <p>Primero se cancelará esta cita. Luego podrás elegir y pagar otro horario.</p>}
+        {cutoff && !uncertain && <AlertBanner variant="notice">La cita llegó a su hora de inicio.</AlertBanner>}
         <LabeledControl label="Motivo de cancelación"><Textarea value={reason} disabled={pending || uncertain}
           maxLength={300} required onChange={(event) => setReason(event.target.value)} /></LabeledControl>
         {message && <AlertBanner variant="error">{message}</AlertBanner>}
-        <Button type="submit" variant="danger" disabled={pending || !reason.trim()}>
+        <Button type="submit" variant="danger" disabled={pending || !reason.trim() || cutoff && !uncertain}>
           {pending ? "Consultando…" : uncertain ? "Reintentar cancelación" : "Confirmar cancelación"}
         </Button>
       </form>

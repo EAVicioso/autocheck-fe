@@ -94,7 +94,8 @@ export function AppointmentPage({ id }: { id: string }) {
       <div className="flex flex-wrap gap-2">
         <ButtonLink href={path}>Mis citas</ButtonLink>
         {canCancel(appointment.estado, appointment.inicioUtc)
-          && <CancelAppointment id={appointment.id} reschedule={reschedule} />}
+          && <CancelAppointment key={appointment.id + "|" + appointment.inicioUtc}
+            id={appointment.id} inicioUtc={appointment.inicioUtc} reschedule={reschedule} />}
         {appointment.estado === "CANCELADA" && <ButtonLink href={reschedule}>Reservar otro horario</ButtonLink>}
       </div>
     </Card>;
