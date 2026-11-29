@@ -16,6 +16,7 @@ export const citizenCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("payment"), id: uuid }),
   z.strictObject({ action: z.literal("abandon"), id: uuid }),
   z.strictObject({ action: z.literal("appointment"), id: uuid }),
+  z.strictObject({ action: z.literal("center"), id: uuid }),
   z.strictObject({ action: z.literal("cancel"), id: uuid, key, motivo: z.string().trim().min(1).max(300) }),
 ]);
 

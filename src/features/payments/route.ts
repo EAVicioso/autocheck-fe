@@ -13,6 +13,7 @@ function execute(api: Api, command: CitizenCommand, signal: AbortSignal) {
     case "payment": return api.request("GET /api/pagos/intentos/{id}", { params: { id: command.id } }, options);
     case "abandon": return api.request("DELETE /api/citas/retenciones/{id}", { params: { id: command.id } }, options);
     case "appointment": return api.request("GET /api/citas/{id}", { params: { id: command.id } }, options);
+    case "center": return api.request("GET /api/centros/{id}", { params: { id: command.id } }, options);
     case "cancel": return api.request("POST /api/citas/{id}/cancelacion", {
       params: { id: command.id }, body: { motivo: command.motivo }, headers: { "Idempotency-Key": command.key },
     }, options);
@@ -21,6 +22,8 @@ function execute(api: Api, command: CitizenCommand, signal: AbortSignal) {
 
 export async function citizenPost(request: NextRequest) {
   if (!sameOrigin(request)) return bffResponse(403);
+  const referer = request.headers.get("Referer");
+  if (referer !== null && URL.parse(referer)?.origin !== request.headers.get("Origin")) return bffResponse(403);
   if (!isJsonRequest(request)) return bffResponse(415);
 
   const command = citizenCommand.safeParse(await boundedJson(request).catch(() => null));

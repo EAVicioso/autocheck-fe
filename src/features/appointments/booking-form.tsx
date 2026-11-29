@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Button, ButtonLink, DatePicker, LabeledControl, RadioGroup, Select } from "@/components/ui/controls";
+import { Button, DatePicker, LabeledControl, RadioGroup, Select } from "@/components/ui/controls";
 import { AlertBanner, EmptyState, LoadingSkeleton } from "@/components/ui/feedback";
 import { Card } from "@/components/ui/layout";
 import { useAvailabilityUpdates } from "@/features/availability/use-availability-updates";
@@ -12,6 +12,7 @@ import { dominicanDateTime } from "@/shared/dates/dominican";
 import type { Bloque } from "@/shared/api/contract.generated";
 
 const slotKey = (slot: Bloque) => slot.rampaId + "|" + slot.inicioUtc;
+const lastAvailabilityDate = "9999-12-30";
 
 export function BookingForm({ actor, vehicles, centers, initialVehicle, previousInspection, today, emptyVehicles }: {
   actor: string;
@@ -31,6 +32,7 @@ export function BookingForm({ actor, vehicles, centers, initialVehicle, previous
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const running = useRef(false);
+  const dateInRange = date.length === 10 && date >= today && date <= lastAvailabilityDate;
 
   useEffect(() => {
     const timer = setTimeout(() => { setDraft(readDraft(actor)); setReady(true); }, 0);
@@ -43,12 +45,23 @@ export function BookingForm({ actor, vehicles, centers, initialVehicle, previous
     setSubmitting(true);
     setMessage("");
     try {
-      storeDraft(actor, attempt);
+      if (attempt.intentoId) {
+        await citizenRequest({ action: "payment", id: attempt.intentoId });
+        router.push("/ciudadano/pagos/" + attempt.intentoId);
+        return;
+      }
+      try {
+        storeDraft(actor, attempt);
+      } catch {
+        setMessage("No se pudo guardar la reserva en esta pestaña. Habilita el almacenamiento para iniciar el pago.");
+        return;
+      }
       setDraft(attempt);
       const result = await citizenRequest(attempt.command);
       const next = { ...attempt, intentoId: result.intentoId };
       setDraft(next);
-      storeDraft(actor, next);
+      // The original key remains recoverable if saving the returned ID fails.
+      try { storeDraft(actor, next); } catch { /* Navigate to the known attempt anyway. */ }
       router.push("/ciudadano/pagos/" + result.intentoId);
     } catch (error) {
       if (error instanceof CitizenRequestError && error.status === 401) {
@@ -56,8 +69,9 @@ export function BookingForm({ actor, vehicles, centers, initialVehicle, previous
       } else if (error instanceof CitizenRequestError && [400, 403, 404, 409].includes(error.status)) {
         clearDraft(actor, { key: attempt.command.key });
         setDraft(undefined);
-        setMessage(error.problem?.codigo === "BLOQUE_NO_DISPONIBLE"
-          ? "Ese horario ya no está libre. Selecciona otro." : "No se pudo iniciar el pago. Revisa la selección.");
+        setMessage(attempt.intentoId ? "El intento ya no está disponible. Selecciona un horario."
+          : error.problem?.codigo === "BLOQUE_NO_DISPONIBLE" ? "Ese horario ya no está libre. Selecciona otro."
+          : "No se pudo iniciar el pago. Revisa la selección.");
       } else {
         setMessage("No se pudo confirmar el inicio. Reintenta el mismo envío.");
       }
@@ -71,10 +85,11 @@ export function BookingForm({ actor, vehicles, centers, initialVehicle, previous
   if (draft) return <Card className="space-y-3 p-5">
     <p>Tienes un intento de pago por consultar.</p>
     {message && <AlertBanner variant="error">{message}</AlertBanner>}
-    {draft.intentoId ? <ButtonLink href={"/ciudadano/pagos/" + draft.intentoId}>Consultar pago</ButtonLink>
-      : <Button disabled={submitting} onClick={() => void send(draft)}>Reintentar el mismo envío</Button>}
+    <Button disabled={submitting} onClick={() => void send(draft)}>
+      {draft.intentoId ? "Consultar pago" : "Reintentar el mismo envío"}
+    </Button>
   </Card>;
-  if (!vehicles.length) return emptyVehicles;
+  if (!vehicles.length) return <>{message && <AlertBanner variant="error">{message}</AlertBanner>}{emptyVehicles}</>;
   if (!centers.length) return <EmptyState message="No hay centros activos disponibles." />;
 
   return <Card className="space-y-4 p-5">
@@ -88,10 +103,11 @@ export function BookingForm({ actor, vehicles, centers, initialVehicle, previous
       <option value="">Selecciona un centro</option>
       {centers.map(({ id, nombre }) => <option value={id} key={id}>{nombre}</option>)}
     </Select></LabeledControl>}
-    {center && vehicle && <LabeledControl label="Fecha de la cita"><DatePicker min={today} value={date} disabled={submitting}
+    {center && vehicle && <LabeledControl label="Fecha de la cita"><DatePicker min={today} max={lastAvailabilityDate} value={date} disabled={submitting}
       onChange={(event) => setDate(event.target.value)} /></LabeledControl>}
+    {date && !dateInRange && <AlertBanner variant="error">Selecciona una fecha válida para consultar disponibilidad.</AlertBanner>}
     {message && <AlertBanner variant="error">{message}</AlertBanner>}
-    {center && vehicle && date >= today && <Slots key={vehicle + "|" + center + "|" + date} center={center} date={date}
+    {center && vehicle && dateInRange && <Slots key={vehicle + "|" + center + "|" + date} center={center} date={date}
       vehicleLabel={vehicles.find(({ id }) => id === vehicle)?.matricula ?? ""}
       centerLabel={centers.find(({ id }) => id === center)?.nombre ?? ""}
       submitting={submitting}
@@ -110,6 +126,19 @@ function Slots({ center, date, vehicleLabel, centerLabel, submitting, onStart }:
   const [review, setReview] = useState(false);
   const [invalidated, setInvalidated] = useState(false);
   const [error, setError] = useState(false);
+  const [ramps, setRamps] = useState<Map<string, string>>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void citizenRequest({ action: "center", id: center }, controller.signal).then(
+      ({ rampas }) => {
+        if (!controller.signal.aborted) setRamps(new Map(rampas.map(({ id, nombre }) => [id, nombre])));
+      },
+      () => {
+        if (!controller.signal.aborted) setRamps(new Map());
+      },
+    );
+    return () => controller.abort();
+  }, [center]);
   useAvailabilityUpdates({
     centroId: center, fecha: date,
     onSnapshot: ({ bloques }) => {
@@ -125,11 +154,11 @@ function Slots({ center, date, vehicleLabel, centerLabel, submitting, onStart }:
   });
 
   const slot = blocks?.find((candidate) => slotKey(candidate) === selected && candidate.estado === "LIBRE");
-  const ramps = [...new Set(blocks?.map(({ rampaId }) => rampaId))].sort();
-  const label = (block: Bloque) => dominicanDateTime(block.inicioUtc) + " · Rampa " + (ramps.indexOf(block.rampaId) + 1);
+  const label = (block: Bloque) => dominicanDateTime(block.inicioUtc)
+    + " · " + (ramps?.get(block.rampaId) ?? "Rampa " + block.rampaId.slice(-8));
 
   if (error) return <AlertBanner variant="error">No se pudo actualizar la disponibilidad. Se volverá a consultar automáticamente.</AlertBanner>;
-  if (!blocks) return <LoadingSkeleton label="Consultando disponibilidad…" />;
+  if (!blocks || !ramps) return <LoadingSkeleton label="Consultando disponibilidad…" />;
   if (!blocks.length) return <EmptyState message="No hay horarios para esta fecha." />;
 
   if (review && slot) return <section className="space-y-3" aria-label="Revisión de la reserva">

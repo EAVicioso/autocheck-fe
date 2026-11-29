@@ -5,6 +5,7 @@ type Responses = {
   start: Operations["POST /api/pagos/intentos"]["success"]["body"];
   payment: Pago;
   appointment: Cita;
+  center: Operations["GET /api/centros/{id}"]["success"]["body"];
   abandon: undefined;
   cancel: Operations["POST /api/citas/{id}/cancelacion"]["success"]["body"];
 };
