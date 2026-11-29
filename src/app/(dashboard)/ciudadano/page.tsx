@@ -1,9 +1,10 @@
-import Link from "next/link";
-import { ProtectedPage } from "@/features/identity/guards";
+import { PortalPage } from "@/components/ui/layout";
+import { CitizenDashboard } from "@/features/citizen/screens";
 
 export default function Page() {
-  return <>
-    <ProtectedPage role="Ciudadano" title="Área ciudadana" />
-    <Link className="inline-flex min-h-11 items-center underline" href="/ciudadano/historial">Historial vehicular</Link>
-  </>;
+  return <PortalPage><Content /></PortalPage>;
+}
+
+function Content() {
+  return <CitizenDashboard />;
 }

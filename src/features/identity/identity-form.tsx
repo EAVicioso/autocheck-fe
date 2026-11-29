@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from "react-hook-form";
 import type { z } from "zod";
@@ -57,7 +56,13 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
         }
       }
       const retryAfter = error instanceof SessionActionError ? Number(error.retryAfter) : 0;
-      const fallback = retryAfter > 0 ? "Vuelve a intentar en " + retryAfter + " s." : "La solicitud no pudo completarse.";
+      const rateLimited = error instanceof SessionActionError && error.status === 429;
+      const fallback = retryAfter > 0 ? "Vuelve a intentar en " + retryAfter + " s."
+        : rateLimited ? "Demasiadas solicitudes. Espera un minuto y vuelve a intentar." : "La solicitud no pudo completarse.";
+      if (rateLimited && (!problem?.codigo || problem.codigo === "SOLICITUD_RECHAZADA")) {
+        setMessage(fallback);
+        return;
+      }
       setMessage(problem?.detail ?? problem?.title ?? fallback);
     }
   });
@@ -83,18 +88,16 @@ const password = { name: "contrasena", label: "Contraseña", type: "password" } 
 
 export function LoginForm({ renew }: { renew: boolean }) {
   const { login, revalidate } = useSession();
-  const router = useRouter();
 
   useEffect(() => {
     if (!renew) return;
     let active = true;
     void revalidate().then((profile) => {
       if (!active || !profile) return;
-      router.replace(roleHome[profile.rol]);
-      router.refresh();
+      window.location.replace(roleHome[profile.rol]);
     });
     return () => { active = false; };
-  }, [renew, revalidate, router]);
+  }, [renew, revalidate]);
 
   return (
     <>
@@ -104,8 +107,8 @@ export function LoginForm({ renew }: { renew: boolean }) {
         label="Iniciar sesión" steps={["Credenciales", "Acceso"]}
         submit={async (body) => {
           const profile = await login(body);
-          router.replace(roleHome[profile.rol]);
-          router.refresh();
+          // A new document uses the just-committed session cookies for the portal.
+          window.location.replace(roleHome[profile.rol]);
         }} />
       <Link href="/recuperacion">Recuperar contraseña</Link>
     </>

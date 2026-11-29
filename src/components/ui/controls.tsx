@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./classes";
 
@@ -21,6 +22,14 @@ export function Button({ variant = "primary", size = "default", type = "button",
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input {...props} className={cn(control, className)} />;
+}
+
+export function ActionLink({ secondary = false, className, ...props }: ComponentProps<typeof Link> & { secondary?: boolean }) {
+  return <Link {...props} className={cn(
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 font-semibold",
+    secondary ? "border border-brand-primary bg-surface text-brand-primary hover:bg-brand-tint"
+      : "bg-brand-primary text-on-brand hover:bg-brand-primary-hover", className,
+  )} />;
 }
 
 export function Select({ className, ...props }: ComponentProps<"select">) {

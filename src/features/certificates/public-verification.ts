@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { autoCheckApi } from "@/shared/api/server";
+import { invalidPublicVerificationInput } from "./public-verification-input";
 
 const publicCertificate = z.object({
   certificadoId: z.guid(),
@@ -10,6 +11,8 @@ const publicCertificate = z.object({
 });
 
 export async function verifyCertificate(id: string, hash?: string) {
+  const invalid = invalidPublicVerificationInput(id, hash);
+  if (invalid) return { state: invalid } as const;
   try {
     const result = await autoCheckApi().request("GET /api/certificados/{id}/verificacion", {
       params: { id }, query: { hash },

@@ -10,7 +10,7 @@ test("PA-11 rechaza al ciudadano en entradas directas y navegaciones App Router"
   await expect(page).toHaveURL("/ciudadano");
   for (const [path, title] of [["/inspector", "Área de inspección"], ["/admin", "Área administrativa"]]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "This page could not be found." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Página no disponible" })).toBeVisible();
     await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
     await page.goto("/ciudadano");
     await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
@@ -21,7 +21,7 @@ test("PA-11 rechaza al ciudadano en entradas directas y navegaciones App Router"
       (window as NextTestWindow).next?.router?.push(href);
     }, path);
     await response;
-    await expect(page.getByRole("heading", { name: "This page could not be found." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Página no disponible" })).toBeVisible();
     await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
     await expect(page).toHaveURL(path);
   }
@@ -32,14 +32,14 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   const correo = "alta-" + randomUUID() + "@example.test";
   const contrasena = "ñññññññ١";
   await page.goto("/registro");
-  await page.getByLabel("Nombre").fill("Ciudadano E2E");
-  await page.getByLabel("Correo electrónico").fill(correo);
-  await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
+  await page.getByRole("textbox", { name: "Nombre", exact: true }).fill("Ciudadano E2E");
+  await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
+  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
   await page.getByRole("button", { name: "Registrarme" }).click();
   await expect(page.getByText("Cuenta activa. Ya puedes iniciar sesión.")).toBeVisible();
   await page.goto("/login");
-  await page.getByLabel("Correo electrónico").fill(correo);
-  await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
+  await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
+  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
 });

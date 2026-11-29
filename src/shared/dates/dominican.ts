@@ -22,3 +22,7 @@ export function dominicanDay(instant: Utc | Date = new Date()): DiaRD {
 export function utcInstant(date: Date): Utc {
   return date.toISOString();
 }
+
+export function isFutureInstant(instant: Utc, now = Date.now()) {
+  return Date.parse(instant) > now;
+}

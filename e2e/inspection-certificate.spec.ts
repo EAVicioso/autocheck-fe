@@ -1,5 +1,102 @@
-import { expect, test } from "@playwright/test";
-import { endpoint, idem, loginPage, prepareAssignedAppointment } from "./fixtures/fullstack";
+import { expect, test, type Page } from "@playwright/test";
+import { authorize, endpoint, freeSlot, futureSlot, idem, loginPage, prepareAssignedAppointment } from "./fixtures/fullstack";
+import { ids } from "./fixtures/srs";
+import { dominicanDateTime, dominicanDay } from "../src/shared/dates/dominican";
+
+async function openHistory(page: Page, plate: string) {
+  await page.getByRole("link", { name: "Historial vehicular", exact: true }).click();
+  await expect(page).toHaveURL(/\/ciudadano\/historial(?:\?|$)/);
+  const pages = page.getByRole("navigation", { name: "Páginas de vehículos" });
+  const match = page.getByRole("link", { name: plate, exact: true });
+  for (let index = 1; index <= 20; index++) {
+    await expect(page.getByRole("heading", { name: "Historial vehicular", exact: true })).toBeVisible();
+    if (await match.isVisible()) {
+      await match.click();
+      return;
+    }
+    const next = pages.getByRole("link", { name: "Siguiente" });
+    if (!await next.count()) break;
+    const href = await next.getAttribute("href", { timeout: 1500 });
+    if (!href) break;
+    await page.goto(href);
+  }
+  throw new Error("No se encontró el vehículo de prueba en el historial.");
+}
+
+test.use({ actionTimeout: 15000 });
+
+test("un defecto grave rechaza la inspección y permite agendar y cerrar la reinspección", async ({ request, page }, info) => {
+  test.skip(info.project.name !== "desktop-chromium", "Los controles táctiles se cubren en el recorrido PA-05.");
+  test.setTimeout(90000);
+  const { payment, vehicle, citizen } = await prepareAssignedAppointment(request, 32);
+  await loginPage(page, "inspector");
+  const appointment = page.getByRole("listitem").filter({ hasText: payment.citaId! });
+  await appointment.getByRole("button", { name: "Iniciar inspección" }).click();
+  await expect(page).toHaveURL(/\/inspector\/inspecciones\/[\w-]+$/);
+  const previous = new URL(page.url()).pathname.split("/").at(-1)!;
+  await page.getByRole("checkbox", { name: /matrícula y el VIN/ }).check();
+  await page.getByRole("button", { name: "Continuar al registro" }).click();
+  await page.getByRole("button", { name: "Agregar defecto" }).click();
+  await page.getByRole("combobox", { name: "Categoría", exact: true }).selectOption({ index: 1 });
+  await page.getByRole("combobox", { name: "Subcategoría", exact: true }).selectOption({ index: 1 });
+  await page.getByRole("combobox", { name: "Severidad", exact: true }).selectOption("Grave");
+  await page.getByRole("textbox", { name: "Descripción", exact: true }).fill("Defecto de prueba");
+  await page.getByRole("button", { name: "Guardar registro" }).click();
+  await expect(page.getByText("Registro guardado.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar inspección" }).click();
+  await page.getByRole("button", { name: "Confirmar cierre" }).click();
+  await expect(page.getByRole("heading", { name: "Decisión final: Rechazado" })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/login");
+  await loginPage(page, "citizen");
+  await openHistory(page, vehicle.matricula);
+  await page.getByRole("link", { name: "Ver detalle", exact: true }).click();
+  await page.getByRole("link", { name: "Agendar reinspección", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp("anterior=" + previous));
+  await expect(page.getByText("Reinspección vinculada al resultado previo.")).toBeVisible();
+  const slot = await freeSlot(request, citizen, futureSlot(36));
+  await page.getByRole("heading", { name: "Centro E2E", exact: true }).locator("..").getByRole("link", { name: "Seleccionar centro" }).click();
+  await page.getByLabel("Fecha (Santo Domingo)").fill(dominicanDay(slot));
+  await page.getByRole("button", { name: "Consultar horarios" }).click();
+  await page.getByRole("link", { name: dominicanDateTime(slot) }).first().click();
+  await page.getByRole("button", { name: "Simular pago" }).click();
+  await expect(page.getByRole("heading", { name: "Pago aprobado" })).toBeVisible({ timeout: 25000 });
+  await page.getByRole("link", { name: "Ver cita", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Ver inspección anterior", exact: true })).toHaveAttribute("href", "/ciudadano/inspecciones/" + previous);
+  const reassigned = new URL(page.url()).pathname.split("/").at(-1);
+  const response = await request.get(endpoint("/api/citas/" + reassigned), { headers: citizen });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ inspeccionAnteriorId: previous, vehiculoId: vehicle.id });
+
+  const admin = await authorize(request, "admin");
+  const assignment = await request.put(endpoint("/api/citas/" + reassigned + "/inspector"), {
+    headers: admin, data: { inspectorId: ids.inspector },
+  });
+  expect(assignment.status()).toBe(200);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/login");
+  await loginPage(page, "inspector");
+  await page.getByRole("listitem").filter({ hasText: reassigned }).getByRole("button", { name: "Iniciar inspección" }).click();
+  await expect(page).toHaveURL(/\/inspector\/inspecciones\/[\w-]+$/);
+  const reinspection = new URL(page.url()).pathname.split("/").at(-1)!;
+  await page.getByRole("checkbox", { name: /matrícula y el VIN/ }).check();
+  await page.getByRole("button", { name: "Continuar al registro" }).click();
+  await page.getByRole("button", { name: "Guardar registro" }).click();
+  await expect(page.getByText("Registro guardado.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar inspección" }).click();
+  await page.getByRole("button", { name: "Confirmar cierre" }).click();
+  await expect(page.getByRole("heading", { name: "Decisión final: Aprobado" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/login");
+  await loginPage(page, "citizen");
+  await expect(page).toHaveURL("/ciudadano");
+  await page.goto("/ciudadano/inspecciones/" + previous);
+  await expect(page.locator("main").getByRole("link", { name: /Aprobado/ })).toHaveAttribute("href", "/ciudadano/inspecciones/" + reinspection);
+  const linked = await request.get(endpoint("/api/inspecciones/" + previous + "/reinspecciones"), { headers: citizen });
+  expect(linked.status()).toBe(200);
+  expect((await linked.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: reinspection })]));
+});
 
 test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF desde la interfaz", async ({ request, page }, info) => {
   test.setTimeout(100_000);
@@ -18,6 +115,8 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   }
   await expect(page).toHaveURL(/\/inspector\/inspecciones\/[\w-]+$/);
   const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  await page.getByRole("checkbox", { name: "Confirmo que la matrícula y el VIN corresponden al vehículo presente." }).check();
+  await page.getByRole("button", { name: "Continuar al registro" }).click();
   const cancellation = await request.post(endpoint("/api/citas/" + payment.citaId + "/cancelacion"), {
     headers: idem(citizen), data: { motivo: "Inspección iniciada" },
   });
@@ -28,12 +127,16 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   await expect(page.getByText("Registro guardado.")).toBeVisible();
   await close.click();
   await page.getByRole("button", { name: "Confirmar cierre" }).click();
-  await expect(page.getByRole("heading", { name: "Aprobado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Decisión final: Aprobado", exact: true })).toBeVisible();
 
   await page.context().clearCookies();
   await loginPage(page, "citizen");
-  await page.getByRole("link", { name: "Historial vehicular" }).click();
-  await page.getByRole("link", { name: vehicle.matricula }).click();
+  await openHistory(page, vehicle.matricula);
+  await page.getByRole("link", { name: "Rechazadas" }).click();
+  await expect(page).toHaveURL(/resultado=Rechazado/);
+  await expect(page.getByText(/No hay inspecciones/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver detalle" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Aprobadas" }).click();
   await page.getByRole("link", { name: "Ver detalle" }).click();
   await expect(page).toHaveURL(new RegExp("/ciudadano/inspecciones/" + id + "$"));
   await page.getByRole("button", { name: "Solicitar certificado" }).click();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { askAssistance } from "@/features/assistance/client";
@@ -8,6 +8,10 @@ import { assistanceFallback, assistanceSchema } from "@/features/assistance/cont
 import { Button, Textarea } from "./controls";
 import { ErrorState } from "./feedback";
 import { FormField } from "./form-field";
+
+const subscribeHydration = () => () => {};
+const isHydrated = () => true;
+const beforeHydration = () => false;
 
 export function ChatbotWidget({ onUnauthorized, send = askAssistance }: {
   onUnauthorized(signal: AbortSignal): void | Promise<"renewed" | "invalid" | "unavailable">;
@@ -17,6 +21,7 @@ export function ChatbotWidget({ onUnauthorized, send = askAssistance }: {
     resolver: zodResolver(assistanceSchema), defaultValues: { consulta: "" },
   });
   const activeRequest = useRef<AbortController | null>(null);
+  const ready = useSyncExternalStore(subscribeHydration, isHydrated, beforeHydration);
   const [feedback, setFeedback] = useState<{ message: string; unavailable: boolean } | null>(null);
   useEffect(() => () => activeRequest.current?.abort(), []);
 
@@ -52,8 +57,8 @@ export function ChatbotWidget({ onUnauthorized, send = askAssistance }: {
   }
 
   return <form method="post" noValidate onSubmit={submit} className="space-y-3">
-    <FormField control={control} name="consulta" label="Consulta">{(field) => <Textarea {...field} rows={2} />}</FormField>
-    <Button type="submit" size="touch" disabled={formState.isSubmitting}>
+    <FormField control={control} name="consulta" label="Consulta">{(field) => <Textarea {...field} rows={2} disabled={!ready} />}</FormField>
+    <Button type="submit" size="touch" disabled={!ready || formState.isSubmitting}>
       {feedback?.unavailable ? "Reintentar consulta" : "Enviar consulta"}
     </Button>
     {feedback && (feedback.unavailable ? <ErrorState message={feedback.message} /> : <p role="status">{feedback.message}</p>)}

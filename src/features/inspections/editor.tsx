@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -56,7 +57,19 @@ export function InspectionEditor({ initial, categories, subcategories }: {
     <p className="text-sm text-muted">Reglas de inspección {inspection.versionReglas}</p>
     <InspectionCounts {...inspection} />
     {feedback && <AlertBanner variant={feedback.error ? "error" : "notice"}>{feedback.message}</AlertBanner>}
-    {inspection.estado === "CERRADA" ? <p>La inspección está cerrada. El resultado es definitivo.</p> :
+    {inspection.estado === "CERRADA" ? <section className="space-y-4" aria-labelledby="final-decision-title">
+      <h3 id="final-decision-title" className="text-xl font-semibold">Decisión final: {inspection.resultado}</h3>
+      <p>La inspección está cerrada y el resultado es definitivo.</p>
+      <div className="rounded-control border border-subtle bg-brand-tint p-4">
+        <p className="font-semibold">Resumen de defectos</p>
+        {inspection.defectos?.length ? <ul className="mt-2 list-disc space-y-1 pl-5">{inspection.defectos.map((defect, index) =>
+          <li key={index}>{defect.descripcion} · {defect.severidad} · {defect.cantidad}</li>,
+        )}</ul> : <p className="mt-2">Sin defectos registrados.</p>}
+      </div>
+      <Link className="inline-flex min-h-11 items-center rounded-control bg-brand-primary px-4 py-2 font-semibold text-on-brand" href="/inspector">
+        Finalizar y volver al tablero
+      </Link>
+    </section> :
       <form className="space-y-4" onSubmit={form.handleSubmit((input) => {
         if (pending || conflict || confirm) return;
         startTransition(async () => {

@@ -1,0 +1,80 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { actors } from "./fixtures/srs";
+import { endpoint, loginPage } from "./fixtures/fullstack";
+
+test.use({ actionTimeout: 15000 });
+
+test("solicita recuperación en la API y presenta el rechazo de un enlace inválido", async ({ page, request }) => {
+  const correo = "reset-" + randomUUID() + "@example.test";
+  const contrasena = actors.citizen.contrasena;
+  const signup = await request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Cuenta para recuperación" } });
+  expect(signup.status()).toBe(201);
+  await page.goto("/recuperacion");
+  await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
+  await page.getByRole("button", { name: "Solicitar recuperación" }).click();
+  await expect(page.getByText(/Si la cuenta existe/)).toBeVisible();
+  await page.goto("/restablecimiento?TokenHash=codigo-invalido-de-prueba");
+  const nueva = "Nueva-" + randomUUID();
+  await page.getByLabel("Nueva contraseña").filter({ visible: true }).fill(nueva);
+  await page.getByRole("button", { name: "Restablecer contraseña" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /recuperación no es válido/ })).toBeVisible();
+  const login = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena } });
+  expect(login.status()).toBe(200);
+});
+
+test("el portal guarda un perfil ciudadano y mantiene navegación accesible en móvil", async ({ page, request }, info) => {
+  const unique = randomUUID().slice(0, 12);
+  const correo = "perfil-" + unique + "@example.test";
+  const contrasena = actors.citizen.contrasena;
+  const name = "Perfil web " + unique;
+  const signup = await request.post(endpoint("/api/auth/registro"), {
+    data: { correo, contrasena, nombre: name },
+  });
+  expect(signup.status()).toBe(201);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Gestiona tu inspección/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /centro moderno/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("inicio-movil.png"), fullPage: true });
+  await page.getByRole("link", { name: "Iniciar sesión" }).click();
+  await page.getByLabel("Correo electrónico").filter({ visible: true }).fill(correo);
+  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  const nav = page.getByRole("navigation", { name: "Portal" });
+  await nav.getByRole("link", { name: "Mi perfil" }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Editar perfil" }).click();
+  await page.getByLabel("Nombre", { exact: true }).fill(name + " actualizado");
+  await page.getByLabel("Celular").fill("8095550100");
+  await page.getByRole("button", { name: "Guardar perfil" }).click();
+  await expect(page.getByText("Perfil actualizado.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("8095550100", { exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "Mis certificados" }).click();
+  await expect(page.getByRole("heading", { name: "Mis certificados" })).toBeVisible();
+  await nav.getByRole("link", { name: "Soporte" }).click();
+  await page.getByRole("link", { name: "Abrir asistencia" }).click();
+  await expect(page.getByRole("textbox", { name: "Consulta" })).toBeInViewport();
+  const widths = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+  expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+});
+
+test("comparación visual de los tres paneles conectados", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Verificar certificado", exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("inicio.png"), fullPage: true });
+  for (const [actor, title, width] of [
+    ["citizen", "Área ciudadana", 1366],
+    ["inspector", "Área de inspección", 1024],
+    ["admin", "Área administrativa", 1366],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await loginPage(page, actor);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(actor + ".png"), fullPage: true });
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page).toHaveURL("/login");
+  }
+});

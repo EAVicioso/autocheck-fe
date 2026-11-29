@@ -8,7 +8,11 @@ import { autoCheckApi } from "@/shared/api/server";
 import { deduplicateRotation } from "./rotation";
 import { viewProfile } from "./profile";
 
-const cookieNames = process.env.NODE_ENV === "production"
+// WebKit requires HTTPS for Secure cookies, including on the E2E loopback origin.
+const localE2e = process.env.AUTOCHECK_E2E_LOOPBACK === "1"
+  && process.env.AUTOCHECK_APP_ORIGIN === "http://127.0.0.1:3400";
+const secureCookies = process.env.NODE_ENV === "production" && !localE2e;
+const cookieNames = secureCookies
   ? { access: "__Host-autocheck-access", refresh: "__Host-autocheck-refresh" }
   : { access: "autocheck-access", refresh: "autocheck-refresh" };
 
@@ -84,7 +88,7 @@ export function backendSession(source: CookieSource) {
 
   function commit(response: NextResponse) {
     if (change === undefined) return response;
-    const common = { path: "/", httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" };
+    const common = { path: "/", httpOnly: true, sameSite: "lax" as const, secure: secureCookies };
     // Keep the access cookie until rotation. The backend then distinguishes a
     // JWT challenge from definitive application-session expiry.
     response.cookies.set(cookieNames.access, change?.accessToken ?? "", change ? common : { ...common, maxAge: 0 });

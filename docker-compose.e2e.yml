@@ -1,8 +1,5 @@
 x-api: &api
   image: autocheck-api-e2e:local
-  build:
-    context: ${AUTOCHECK_API_CHECKOUT:-./.ci/autocheck-api}
-    dockerfile: AutoCheck.Api/Dockerfile
   network_mode: service:postgres
   environment:
     ASPNETCORE_ENVIRONMENT: Testing
@@ -48,6 +45,8 @@ services:
       - sh
       - -ec
       - >
+        if [ -s /tls/key.pem ] && [ -s /tls/certificate.pfx ] &&
+        openssl x509 -in /tls/cert.pem -noout -checkend 0; then exit 0; fi;
         openssl req -x509 -newkey rsa:2048 -nodes -days 2
         -subj /CN=providers -addext subjectAltName=DNS:providers,DNS:generativelanguage.googleapis.com
         -keyout /tls/key.pem -out /tls/cert.pem &&
@@ -104,6 +103,9 @@ services:
 
   api:
     <<: *api
+    build:
+      context: ${AUTOCHECK_API_CHECKOUT:-./.ci/autocheck-api}
+      dockerfile: AutoCheck.Api/Dockerfile
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -119,6 +121,7 @@ services:
     environment:
       AUTOCHECK_API_URL: http://postgres:8080
       AUTOCHECK_APP_ORIGIN: http://127.0.0.1:3400
+      AUTOCHECK_E2E_LOOPBACK: "1"
     ports:
       - "127.0.0.1:3400:3400"
     depends_on:

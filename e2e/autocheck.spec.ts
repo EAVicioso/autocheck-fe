@@ -75,7 +75,7 @@ for (const { account, path, heading, rol, permisos, centroId } of [
     expect(Object.keys(dto).sort()).toEqual(["centroId", "id", "permisos", "rol"]);
     const other = path === "/admin" ? "/inspector" : "/admin";
     await page.goto(other);
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByText("Página no disponible")).toBeVisible();
     await expect(page.getByRole("heading", { name: other === "/admin" ? "Área administrativa" : "Área de inspección" })).toHaveCount(0);
   });
 }

@@ -1,17 +1,19 @@
 import { expect, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import type { Pago, Session, Vehiculo } from "../../src/shared/api/contract.generated";
+import type { Bloque, Pago, Session, Vehiculo } from "../../src/shared/api/contract.generated";
+import { dominicanDay } from "../../src/shared/dates/dominican";
 import { actors, ids } from "./srs";
 
 const upstream = "http://127.0.0.1:3401";
 type Actor = keyof typeof actors;
+const fixtureSessions = new Map<Actor, Session>();
 
 export function endpoint(path: string) { return upstream + path; }
 
 export async function loginPage(page: Page, actor: Actor) {
   await page.goto("/login");
-  await page.getByLabel("Correo electrónico").fill(actors[actor].correo);
-  await page.getByLabel("Contraseña", { exact: true }).fill(actors[actor].contrasena);
+  await page.getByLabel("Correo electrónico").filter({ visible: true }).fill(actors[actor].correo);
+  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(actors[actor].contrasena);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
 }
 
@@ -21,7 +23,11 @@ async function checked<T>(response: APIResponse, expected: number): Promise<T> {
 }
 
 export async function authorize(request: APIRequestContext, actor: Actor) {
-  const session = await checked<Session>(await request.post(endpoint("/api/auth/login"), { data: actors[actor] }), 200);
+  let session = fixtureSessions.get(actor);
+  if (!session || Date.parse(session.expiraUtc) - Date.now() < 60_000) {
+    session = await checked<Session>(await request.post(endpoint("/api/auth/login"), { data: actors[actor] }), 200);
+    fixtureSessions.set(actor, session);
+  }
   return { Authorization: "Bearer " + session.accessToken };
 }
 
@@ -39,6 +45,19 @@ export async function createVehicle(request: APIRequestContext, headers: Record<
 export function futureSlot(offset: number) {
   const halfHour = 30 * 60_000;
   return new Date((Math.ceil(Date.now() / halfHour) + 48 + offset) * halfHour).toISOString();
+}
+
+export async function freeSlot(request: APIRequestContext, headers: Record<string, string>, earliest: string) {
+  const minimum = Date.parse(earliest);
+  for (let offset = 0; offset < 3; offset++) {
+    const date = dominicanDay(new Date(minimum + offset * 86400000));
+    const path = endpoint("/api/centros/" + ids.center + "/disponibilidad?fecha=" + date);
+    const { bloques } = await checked<{ bloques: Bloque[] }>(await request.get(path, { headers }), 200);
+    const block = bloques.find(({ rampaId, estado, inicioUtc }) =>
+      rampaId === ids.ramp && estado === "LIBRE" && Date.parse(inicioUtc) >= minimum);
+    if (block) return block.inicioUtc;
+  }
+  throw new Error("No hay horario libre en los próximos tres días para la rampa E2E.");
 }
 
 export async function startPayment(request: APIRequestContext, headers: Record<string, string>, vehicle: Vehiculo, starts: string) {
@@ -59,7 +78,8 @@ export async function prepareAssignedAppointment(request: APIRequestContext, off
   const citizen = await authorize(request, "citizen");
   const admin = await authorize(request, "admin");
   const vehicle = await createVehicle(request, citizen);
-  const attempt = await startPayment(request, idem(citizen), vehicle, futureSlot(offset));
+  const starts = await freeSlot(request, citizen, futureSlot(offset));
+  const attempt = await startPayment(request, idem(citizen), vehicle, starts);
   const payment = await awaitPayment(request, citizen, attempt.intentoId);
   expect(payment.citaId).toBeTruthy();
   const assignment = await request.put(endpoint("/api/citas/" + payment.citaId + "/inspector"), {

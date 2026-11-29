@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { LayoutDashboard } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { Suspense, type ComponentProps, type ReactNode } from "react";
 import { cn } from "./classes";
+import { LoadingSkeleton } from "./feedback";
+
+export function PortalPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<LoadingSkeleton label="Cargando pantalla…" />}>{children}</Suspense>;
+}
 
 export function AcademicDisclaimerBanner() {
   return <p className="rounded-control border border-subtle bg-brand-tint px-4 py-3 text-sm text-primary">
@@ -12,7 +17,7 @@ export function AcademicDisclaimerBanner() {
 export function AppShell({ sidebar, topbar, children, academicNotice = true }: {
   sidebar?: ReactNode; topbar?: ReactNode; children: ReactNode; academicNotice?: boolean;
 }) {
-  return <div className="mx-auto max-w-7xl space-y-4 p-6">
+  return <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
     <a href="#contenido" className="sr-only focus:not-sr-only">Ir al contenido principal</a>
     {topbar}
     {academicNotice && <AcademicDisclaimerBanner />}
@@ -28,8 +33,8 @@ type NavigationItem = { href: string; label: string; current?: boolean };
 export function PortalNavigation({ label, items, horizontal = false }: {
   label: string; items: readonly NavigationItem[]; horizontal?: boolean;
 }) {
-  return <nav aria-label={label} className={horizontal ? undefined : "shrink-0 rounded-panel border border-subtle bg-surface-elevated p-2 lg:w-60"}>
-    <ul className={horizontal ? "flex flex-wrap gap-4" : "space-y-1"}>{items.map(({ href, label, current }) => <li key={href}>
+  return <nav aria-label={label} className={horizontal ? undefined : "self-start shrink-0 rounded-panel border border-brand-tint bg-brand-tint/45 p-2 lg:sticky lg:top-4 lg:w-60"}>
+    <ul className={horizontal ? "flex flex-wrap gap-4" : "flex flex-wrap gap-1 lg:block lg:space-y-1"}>{items.map(({ href, label, current }) => <li key={href}>
       <Link href={href} aria-current={current ? "page" : undefined} className={cn(
         "flex min-h-11 items-center gap-2 rounded-control border-s-4 border-transparent px-4 py-2.5 text-primary transition-colors hover:bg-brand-tint/70",
         current && "border-brand-primary bg-brand-tint font-semibold text-brand-primary",
@@ -56,7 +61,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("rounded-panel border border-subtle bg-surface-elevated p-6 shadow-panel", className)} />;
+  return <div {...props} className={cn("rounded-panel border border-brand-tint bg-surface-elevated p-6 shadow-panel", className)} />;
 }
 
 export function Breadcrumb({ items }: { items: readonly NavigationItem[] }) {
