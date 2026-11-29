@@ -190,7 +190,8 @@ test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ 
   await login(page);
   const link = "/ciudadano/citas/nueva?inspeccionAnteriorId=" + inspection.id;
   await page.goto(link + "&vehiculo=" + randomUUID());
-  await expect(page.getByText("La inspección indicada no está disponible para reinspección.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")
+    .filter({ hasText: "La inspección indicada no está disponible para reinspección." })).toBeVisible();
   await page.goto(link);
   await expect(page.getByText("Reinspección", { exact: true })).toBeVisible();
   const select = page.getByLabel("Vehículo").filter({ visible: true });
