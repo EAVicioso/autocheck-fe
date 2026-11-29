@@ -4,8 +4,8 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { frontendProxy } from "./fixtures/frontend-proxy.mjs";
 import { dominicanDay } from "../src/shared/dates/dominican";
 
-const backend = "http://127.0.0.1:3401";
-const origin = "http://127.0.0.1:3400";
+const backend = "http://127.0.0.1:" + (process.env.AUTOCHECK_E2E_BACKEND_PORT ?? "3401");
+const origin = "http://127.0.0.1:" + (process.env.AUTOCHECK_E2E_FRONTEND_PORT ?? "3400");
 const id = (value: number) => "00000000-0000-4000-8000-" + String(value).padStart(12, "0");
 const fallback = { respuesta: "El servicio de asistencia no está disponible temporalmente. Intenta de nuevo.",
   categoria: "NO_DETERMINADA", codigo: "SERVICIO_NO_DISPONIBLE" };
@@ -134,21 +134,23 @@ test("PA-11 a–b asigna, revoca y registra el cambio de acceso", async ({ page,
   await page.getByRole("link", { name: "Usuarios y roles" }).click();
   await page.getByRole("link", { name: "Manuela Prueba" }).click();
   const role = page.getByRole("radio", { name: "Administrador", exact: true });
+  const auditPermission = page.getByRole("main").getByLabel("Consultar auditoría").filter({ visible: true });
   await expect(role).toBeEnabled();
   await role.check();
-  await page.getByLabel("Consultar auditoría").check();
+  await auditPermission.check();
   await expect(role).toBeChecked();
   await page.getByRole("button", { name: "Guardar acceso" }).click();
   await expect(page.getByText("Acceso actualizado.")).toBeVisible();
   expect(await (await readAccess()).json()).toMatchObject({ rol: "Administrador", permisos: ["auditoria.consultar"] });
   await page.reload();
-  await expect(page.getByLabel("Consultar auditoría")).toBeChecked();
+  await expect(auditPermission).toBeChecked();
   await page.getByRole("radio", { name: "Ciudadano", exact: true }).check();
   await page.getByRole("button", { name: "Guardar acceso" }).click();
   await expect(page.getByText("Acceso actualizado.")).toBeVisible();
   expect(await (await readAccess()).json()).toMatchObject({ rol: "Ciudadano", permisos: [] });
   await page.reload();
-  await expect(page.getByLabel("Consultar auditoría")).not.toBeChecked();
+  await expect(auditPermission).toBeVisible();
+  await expect(auditPermission).not.toBeChecked();
   await page.goto("/admin/auditoria?operacion=CambiarAcceso");
   await expect(page.getByRole("cell", { name: "CambiarAcceso" })).toHaveCount(2);
 });

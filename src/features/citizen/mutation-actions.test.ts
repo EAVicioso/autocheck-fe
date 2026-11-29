@@ -23,7 +23,7 @@ beforeEach(() => {
 
 it.each([
   ["perfil", () => saveProfile(1, { nombre: "Ana", celular: "" })],
-  ["vehículo", () => saveVehicle(null, values)],
+  ["vehículo", () => saveVehicle(null, false, values)],
   ["archivo", () => archiveVehicle({ id, version: 1 })],
 ] as const)("devuelve feedback si falla el contexto de %s", async (_operation, action) => {
   context.mockRejectedValueOnce(new RequestFailure("network"));
@@ -38,10 +38,13 @@ it("conserva el redirect de la sesión y no invoca la mutación", async () => {
   expect(request).not.toHaveBeenCalled();
 });
 
-it("guarda con el contrato de alta y redirige al listado de vehículos", async () => {
+it.each([
+  [false, "/ciudadano/vehiculos"],
+  [true, "/ciudadano/citas/nueva?vehiculo=" + id],
+])("redirige el alta según el origen de la reserva (%s)", async (booking, destination) => {
   context.mockResolvedValueOnce({ api: { request } } as unknown as Awaited<ReturnType<typeof citizenContext>>);
   request.mockResolvedValueOnce({ ok: true, body: { id } });
-  await expect(saveVehicle(null, values)).rejects.toThrow("NEXT_REDIRECT");
+  await expect(saveVehicle(null, booking, values)).rejects.toThrow("NEXT_REDIRECT");
   expect(request).toHaveBeenCalledWith("POST /api/vehiculos", { body: { ...values, anio: 2020 } });
-  expect(redirect).toHaveBeenCalledWith("/ciudadano/vehiculos");
+  expect(redirect).toHaveBeenCalledWith(destination);
 });
