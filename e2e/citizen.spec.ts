@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { dominicanDay } from "../src/shared/dates/dominican";
-import { endpoint, futureSlot, loginPage } from "./fixtures/fullstack";
+import type { CatalogoItem, Inspeccion } from "../src/shared/api/contract.generated";
+import { endpoint, futureSlot, idem, loginPage, prepareInspection } from "./fixtures/fullstack";
 
 const fullStack = process.env.AUTOCHECK_E2E_FULLSTACK === "1";
 
@@ -125,6 +126,9 @@ test("PA-03 recupera un envío incierto con el mismo cuerpo y clave, incluso tra
   await login(page);
   await page.getByRole("link", { name: "Agendar cita" }).click();
   await page.getByRole("link", { name: "Registrar vehículo para agendar" }).click();
+  await page.getByRole("link", { name: "Volver" }).click();
+  await expect(page).toHaveURL("/ciudadano/citas/nueva");
+  await page.getByRole("link", { name: "Registrar vehículo para agendar" }).click();
   await createVehicle(page);
   await selectSlot(page);
   const starts: string[] = [];
@@ -159,6 +163,41 @@ test("PA-03 muestra un horario ocupado y permite volver a elegir", async ({ page
   await expect(page.getByRole("button", { name: "Revisar reserva" })).toBeDisabled();
 });
 
+test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ page, request }, info) => {
+  test.skip(!fullStack || info.project.name !== "desktop-chromium", "Utiliza una inspección cerrada por la API .NET.");
+  const { inspection, vehicle, inspector } = await prepareInspection(request, 20);
+  const categories = await request.get(endpoint("/api/catalogos/defectos-categorias-v1"), { headers: inspector });
+  expect(categories.status()).toBe(200);
+  const { items: [category] } = await categories.json() as { items: CatalogoItem[] };
+  const subcategories = await request.get(endpoint("/api/catalogos/defectos-subcategorias-v1?padreId=" + category.id), {
+    headers: inspector,
+  });
+  expect(subcategories.status()).toBe(200);
+  const { items: [subcategory] } = await subcategories.json() as { items: CatalogoItem[] };
+  const path = endpoint("/api/inspecciones/" + inspection.id);
+  const registration = await request.put(path + "/registro", {
+    headers: inspector,
+    data: { versionEsperada: inspection.version, defectos: [{
+      descripcion: "Defecto grave de prueba", severidad: "Grave", categoria: category.nombre, subcategoria: subcategory.nombre,
+    }] },
+  });
+  expect(registration.status()).toBe(200);
+  const { version } = await registration.json() as Inspeccion;
+  const close = await request.post(path + "/cierre", { headers: idem(inspector), data: { versionEsperada: version } });
+  expect(close.status()).toBe(200);
+  expect(await close.json()).toMatchObject({ resultado: "Rechazado" });
+
+  await login(page);
+  const link = "/ciudadano/citas/nueva?inspeccionAnteriorId=" + inspection.id;
+  await page.goto(link + "&vehiculo=" + randomUUID());
+  await expect(page.getByText("La inspección indicada no está disponible para reinspección.")).toBeVisible();
+  await page.goto(link);
+  await expect(page.getByText("Reinspección", { exact: true })).toBeVisible();
+  const select = page.getByLabel("Vehículo").filter({ visible: true });
+  await expect(select).toHaveValue(vehicle.id);
+  await expect(select).toBeDisabled();
+  await expect(select.locator("option:checked")).toHaveText(vehicle.matricula);
+});
 
 test("edita el perfil y actualiza y archiva un vehículo propio", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop-chromium", "El CRUD se verifica una vez por entorno.");
