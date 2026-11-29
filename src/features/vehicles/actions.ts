@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { citizenContext } from "@/features/citizen/server";
 import { rejected, type Feedback } from "@/features/citizen/forms";
+import { searchHref } from "@/core/search";
 import { RequestFailure } from "@/shared/api/deadline";
 import type { Version } from "@/shared/api/contract.generated";
 import { vehicleForm } from "./validation";
 
 type Edit = { id: string; version: Version };
 
-export async function saveVehicle(edit: Edit | null, input: unknown): Promise<Feedback> {
+export async function saveVehicle(edit: Edit | null, booking: boolean, input: unknown): Promise<Feedback> {
   const data = vehicleForm.safeParse(input);
   if (!data.success) return rejected(400, null);
   const body = { ...data.data, anio: Number(data.data.anio) };
@@ -24,6 +25,7 @@ export async function saveVehicle(edit: Edit | null, input: unknown): Promise<Fe
       return rejected(result.status, result.error);
     }
     revalidatePath("/ciudadano/vehiculos");
+    if (booking && !edit) redirect(searchHref("/ciudadano/citas/nueva", { vehiculo: result.body.id }));
     redirect("/ciudadano/vehiculos");
   } catch (error) {
     if (!(error instanceof RequestFailure)) throw error;
