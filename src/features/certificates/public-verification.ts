@@ -10,6 +10,7 @@ const publicCertificate = z.object({
 });
 
 export async function verifyCertificate(id: string, hash?: string) {
+  if (!z.guid().safeParse(id).success) return { state: "missing" } as const;
   try {
     const result = await autoCheckApi().request("GET /api/certificados/{id}/verificacion", {
       params: { id }, query: { hash },
@@ -19,7 +20,7 @@ export async function verifyCertificate(id: string, hash?: string) {
       return certificate.success ? { state: "verified", ...certificate.data } as const : { state: "unavailable" } as const;
     }
     if (result.status === 404) return { state: "missing" } as const;
-    if (result.status === 409) return { state: "integrity" } as const;
+    if (result.status === 400 || result.status === 409) return { state: "integrity" } as const;
   } catch {
     // Configuration, network and malformed payloads produce the same public state.
   }

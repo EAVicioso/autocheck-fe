@@ -6,7 +6,9 @@ import { verifyCertificate } from "@/features/certificates/public-verification";
 
 async function Verification({ params, searchParams }: PageProps<"/verificar/[id]">) {
   const [{ id }, { hash }] = await Promise.all([params, searchParams]);
-  const result = await verifyCertificate(id, Array.isArray(hash) ? hash[0] : hash);
+  const result = Array.isArray(hash)
+    ? { state: "integrity" as const }
+    : await verifyCertificate(id, hash);
   return <QrVerificationCard verification={result} />;
 }
 
