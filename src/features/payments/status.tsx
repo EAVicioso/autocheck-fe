@@ -21,6 +21,8 @@ const labels: Record<Pago["estado"], string> = {
   REVERTIDO: "El pago simulado fue revertido. Elige otro horario.",
 };
 
+type Reconciliation = "read" | "expire" | "abandon";
+
 export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago }) {
   const router = useRouter();
   const [payment, setPayment] = useState(initial);
@@ -29,18 +31,20 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
   const [busy, setBusy] = useState(false);
   const [abandoning, setAbandoning] = useState(false);
   const [poll, setPoll] = useState(initial.estado === "PENDIENTE");
-  const request = useRef<AbortController | undefined>(undefined);
+  const [deadlinePassed, setDeadlinePassed] = useState(false);
+  const request = useRef<{ controller: AbortController; action: Reconciliation } | undefined>(undefined);
   const expires = Date.parse(payment.expiraUtc);
 
-  useEffect(() => () => { request.current?.abort(); }, []);
+  useEffect(() => () => { request.current?.controller.abort(); }, []);
 
-  async function reconcile(abandon = false) {
+  async function reconcile(action: Reconciliation = "read") {
     if (request.current) {
-      if (!abandon) return;
-      request.current.abort();
+      if (action === "read" || request.current.action === "abandon") return;
+      request.current.controller.abort();
     }
+    const abandon = action === "abandon";
     const controller = new AbortController();
-    request.current = controller;
+    request.current = { controller, action };
     setBusy(true);
     setAbandoning(abandon);
     setMessage("");
@@ -64,6 +68,8 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
       if (result.estado === "APROBADO" && result.citaId) {
         const detail = await citizenRequest({ action: "appointment", id: result.citaId }, controller.signal);
         if (!controller.signal.aborted) setAppointment(detail);
+      } else {
+        setAppointment(undefined);
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -75,7 +81,7 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
       setMessage(abandon ? "No se pudo confirmar el abandono. Consulta el estado antes de volver a intentarlo."
         : "No se pudo consultar el estado. Vuelve a intentarlo.");
     } finally {
-      if (request.current === controller) {
+      if (request.current?.controller === controller) {
         request.current = undefined;
         setBusy(false);
         setAbandoning(false);
@@ -83,7 +89,7 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
     }
   }
 
-  const read = useEffectEvent(() => { void reconcile(); });
+  const read = useEffectEvent((action: Reconciliation = "read") => { void reconcile(action); });
   useEffect(() => {
     if (initial.estado === "APROBADO") {
       const timer = setTimeout(() => read(), 0);
@@ -95,7 +101,10 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
   useEffect(() => {
     if (!poll) return;
     const interval = setInterval(() => { if (Date.now() < expires) read(); }, 2000);
-    const expiration = setTimeout(() => read(), Math.max(0, expires - Date.now()));
+    const expiration = setTimeout(() => {
+      setDeadlinePassed(true);
+      read("expire");
+    }, Math.max(0, expires - Date.now()));
     return () => { clearInterval(interval); clearTimeout(expiration); };
   }, [expires, poll]);
 
@@ -104,7 +113,7 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
   return <Card className="max-w-xl space-y-4 p-5">
     <AlertBanner variant="notice">{appointment
       ? appointment.estado === "CONFIRMADA" ? "Cita confirmada" : "El pago se aprobó. Consulta el estado actual de la cita."
-      : labels[payment.estado]}</AlertBanner>
+      : pending && deadlinePassed ? "Esperando el estado final del pago" : labels[payment.estado]}</AlertBanner>
     <p>Monto simulado: {amount}</p>
     {pending && <CountdownTimer expiresAtUtc={payment.expiraUtc} />}
     {appointment && <p>{dominicanDateTime(appointment.inicioUtc)}</p>}
@@ -112,7 +121,7 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
     <div className="flex flex-wrap gap-2">
       {appointment ? <ButtonLink href={"/ciudadano/citas/" + appointment.id}>Ver cita</ButtonLink>
         : <Button variant="secondary" disabled={busy} onClick={() => void reconcile()}>Consultar estado</Button>}
-      {pending && <Button variant="danger" disabled={abandoning} onClick={() => void reconcile(true)}>Abandonar retención</Button>}
+      {pending && <Button variant="danger" disabled={abandoning} onClick={() => void reconcile("abandon")}>Abandonar retención</Button>}
       {!pending && payment.estado !== "APROBADO" && <ButtonLink href="/ciudadano/citas/nueva">Seleccionar otro horario</ButtonLink>}
       <ButtonLink href="/ciudadano/citas">Mis citas</ButtonLink>
     </div>

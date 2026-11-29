@@ -43,7 +43,38 @@ it("detiene la consulta automática si el servidor sigue pendiente al vencimient
   vi.mocked(citizenRequest).mockResolvedValue(payment);
   render(<PaymentStatus actor={id} initial={payment} />);
   await act(() => vi.advanceTimersByTimeAsync(2000));
-  expect(screen.getByText("Esperando el resultado del pago")).toBeVisible();
+  expect(screen.getByText("Esperando el estado final del pago")).toBeVisible();
   expect(screen.getByRole("button", { name: "Consultar estado" })).toBeEnabled();
   expect(citizenRequest).toHaveBeenCalledTimes(1);
+});
+
+it("reconcilia en el vencimiento si hay una consulta anterior en curso", async () => {
+  vi.useFakeTimers({ now: start.getTime() + 297_000 });
+  let previousSignal: AbortSignal | undefined;
+  let resolvePrevious: ((value: Pago) => void) | undefined;
+  vi.mocked(citizenRequest)
+    .mockImplementationOnce((_command, signal) => {
+      previousSignal = signal;
+      return new Promise((resolve) => { resolvePrevious = resolve; });
+    })
+    .mockResolvedValueOnce({ ...payment, estado: "REVERTIDO", reversionId: id });
+  render(<PaymentStatus actor={id} initial={payment} />);
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(citizenRequest).toHaveBeenCalledTimes(1);
+  expect(previousSignal?.aborted).toBe(false);
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(previousSignal?.aborted).toBe(true);
+  await act(() => { resolvePrevious?.(payment); });
+  expect(screen.getByText("El pago simulado fue revertido. Elige otro horario.")).toBeVisible();
+  expect(screen.queryByText("Cita confirmada")).not.toBeInTheDocument();
+  expect(citizenRequest).toHaveBeenCalledTimes(2);
+});
+
+it("consulta tras recargar a 301 segundos sin renovar el intento", async () => {
+  vi.useFakeTimers({ now: start.getTime() + 301_000 });
+  vi.mocked(citizenRequest).mockResolvedValue({ ...payment, estado: "VENCIDO" });
+  render(<PaymentStatus actor={id} initial={payment} />);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText("La retención venció. Elige otro horario.")).toBeVisible();
+  expect(citizenRequest).toHaveBeenCalledExactlyOnceWith({ action: "payment", id }, expect.any(AbortSignal));
 });

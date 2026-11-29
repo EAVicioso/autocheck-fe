@@ -8,6 +8,6 @@ export function PaymentPage({ id }: { id: string }) {
   if (!uuid.safeParse(id).success) notFound();
   return <CitizenPage title="Pago simulado" render={async ({ api, profile }) => {
     const payment = await sectionData(api, "GET /api/pagos/intentos/{id}", { params: { id } });
-    return <PaymentStatus actor={profile.id} initial={payment} />;
+    return <PaymentStatus key={payment.intentoId} actor={profile.id} initial={payment} />;
   }} />;
 }
