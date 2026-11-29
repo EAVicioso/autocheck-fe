@@ -8,6 +8,7 @@ type NextTestWindow = Window & { next?: { router?: { push(path: string): void } 
 test("IU-01 permite volver al listado desde el alta de vehículo con reserva", async ({ page }, info) => {
   test.skip(info.project.name === "inspector-tablet-touch", "Entrada del portal ciudadano.");
   await loginPage(page, "citizen");
+  await expect(page).toHaveURL("/ciudadano");
   await page.goto("/ciudadano/vehiculos/nuevo?reserva=1");
   await expect(page.getByRole("heading", { name: "Registrar vehículo" })).toBeVisible();
   await page.getByRole("link", { name: "Volver" }).click();
