@@ -6,7 +6,7 @@ const backendPort = process.env.AUTOCHECK_E2E_BACKEND_PORT ?? "3401";
 const baseURL = (fullStack ? "https" : "http") + "://127.0.0.1:" + frontendPort;
 const backendURL = "http://127.0.0.1:" + backendPort;
 
-export default defineConfig({
+const config = defineConfig({
   testDir: "./e2e",
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
@@ -31,3 +31,8 @@ export default defineConfig({
     },
   ],
 });
+
+const tablet = config.projects?.find(({ name }) => name === "inspector-tablet-touch");
+if (tablet) tablet.testMatch = ["**/auth-rbac.spec.ts", "**/inspection-certificate.spec.ts"];
+
+export default config;
