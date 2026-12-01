@@ -22,7 +22,7 @@ test("admin cambia el acceso de una cuenta de prueba", async ({ page, request })
   await expect(page).toHaveURL(/rol=Ciudadano/);
   const pages = page.getByRole("navigation", { name: "Paginación" });
   await expect(pages.getByText("Página 1", { exact: true })).toBeVisible();
-  const entry = page.getByText(name, { exact: true });
+  const entry = page.getByRole("main").getByText(name, { exact: true }).filter({ visible: true });
   for (let pageNumber = 1; pageNumber <= 8 && !await entry.isVisible(); pageNumber++) {
     const next = pages.getByRole("link", { name: "Siguiente" });
     if (!await next.isVisible()) break;
@@ -34,7 +34,7 @@ test("admin cambia el acceso de una cuenta de prueba", async ({ page, request })
   const form = page.locator("details[open]").filter({ hasText: name });
   await form.getByRole("checkbox", { name: "Cuenta activa" }).uncheck();
   await form.getByRole("button", { name: "Guardar acceso" }).click();
-  await expect(page.getByText("Acceso actualizado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Acceso actualizado.", { exact: true }).filter({ visible: true })).toBeVisible();
   const result = await request.get(endpoint("/api/usuarios?activo=false&tamano=20"), { headers: admin });
   expect(result.status()).toBe(200);
   expect((await result.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: usuarioId, activo: false })]));
@@ -49,10 +49,10 @@ test("admin asigna cita e inspector encuentra el vehículo por referencia", asyn
   const payment = await awaitPayment(request, citizen, attempt.intentoId);
   await loginPage(page, "admin");
   await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Asignar citas" }).click();
-  const card = page.getByText("Referencia " + payment.citaId, { exact: true }).locator("..");
+  const card = page.getByRole("main").getByText("Referencia " + payment.citaId, { exact: true }).filter({ visible: true }).locator("..");
   await card.getByRole("combobox", { name: "Inspector", exact: true }).selectOption(ids.inspector);
   await card.getByRole("button", { name: "Asignar inspector" }).click();
-  await expect(page.getByText("Inspector asignado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Inspector asignado.", { exact: true }).filter({ visible: true })).toBeVisible();
   const result = await request.get(endpoint("/api/citas/" + payment.citaId), { headers: citizen });
   expect(result.status()).toBe(200);
   expect(await result.json()).toMatchObject({ inspectorId: ids.inspector, estado: "CONFIRMADA" });

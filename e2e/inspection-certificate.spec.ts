@@ -44,7 +44,7 @@ test("un defecto grave rechaza la inspección y permite agendar y cerrar la rein
   await page.getByRole("combobox", { name: "Severidad", exact: true }).selectOption("Grave");
   await page.getByRole("textbox", { name: "Descripción", exact: true }).fill("Defecto de prueba");
   await page.getByRole("button", { name: "Guardar registro" }).click();
-  await expect(page.getByText("Registro guardado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Registro guardado.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Cerrar inspección" }).click();
   await page.getByRole("button", { name: "Confirmar cierre" }).click();
   await expect(page.getByRole("heading", { name: "Decisión final: Rechazado" })).toBeVisible();
@@ -82,7 +82,7 @@ test("un defecto grave rechaza la inspección y permite agendar y cerrar la rein
     await page.getByRole("checkbox", { name: /matrícula y el VIN/ }).check();
     await page.getByRole("button", { name: "Continuar al registro" }).click();
     await page.getByRole("button", { name: "Guardar registro" }).click();
-    await expect(page.getByText("Registro guardado.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Registro guardado.", { exact: true }).filter({ visible: true })).toBeVisible();
     await page.getByRole("button", { name: "Cerrar inspección" }).click();
     await page.getByRole("button", { name: "Confirmar cierre" }).click();
     await expect(page.getByRole("heading", { name: "Decisión final: Aprobado" })).toBeVisible();
@@ -123,7 +123,7 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   const close = page.getByRole("button", { name: "Cerrar inspección" });
   await expect(close).toBeDisabled();
   await page.getByRole("button", { name: "Guardar registro" }).click();
-  await expect(page.getByText("Registro guardado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Registro guardado.", { exact: true }).filter({ visible: true })).toBeVisible();
   await close.click();
   await page.getByRole("button", { name: "Confirmar cierre" }).click();
   await expect(page.getByRole("heading", { name: "Decisión final: Aprobado", exact: true })).toBeVisible();
@@ -133,7 +133,7 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   await openHistory(page, vehicle.matricula);
   await page.getByRole("link", { name: "Rechazadas" }).click();
   await expect(page).toHaveURL(/resultado=Rechazado/);
-  await expect(page.getByText(/No hay inspecciones/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/No hay inspecciones/).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver detalle" })).toHaveCount(0);
   await page.getByRole("link", { name: "Aprobadas" }).click();
   await page.getByRole("link", { name: "Ver detalle" }).click();

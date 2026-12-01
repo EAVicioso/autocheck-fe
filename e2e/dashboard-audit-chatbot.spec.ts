@@ -17,7 +17,7 @@ test("PA-08 / PA-11 / PA-12 / PA-13 carga las vistas de administración con la A
   await loginPage(page, "admin");
   await expect(page.getByRole("heading", { name: "Área administrativa" })).toBeVisible();
   await page.goto("/admin/reportes?desde=2000-01-01&hasta=2000-01-01");
-  await expect(page.getByText("Sin datos", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Sin datos", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Usuarios y roles" }).click();
   await expect(page.getByRole("heading", { name: "Usuarios y roles" })).toBeVisible();
   await expect(page.locator("main details").first()).toBeVisible();

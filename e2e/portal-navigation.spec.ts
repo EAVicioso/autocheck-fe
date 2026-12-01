@@ -13,7 +13,7 @@ test("rechaza un enlace inválido y canjea una recuperación válida una sola ve
   await page.goto("/recuperacion");
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
   await page.getByRole("button", { name: "Solicitar recuperación" }).click();
-  await expect(page.getByText(/Si la cuenta existe/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Si la cuenta existe/).filter({ visible: true })).toBeVisible();
   await page.goto("/restablecimiento?TokenHash=codigo-invalido-de-prueba");
   const nueva = "Nueva-" + randomUUID();
   await page.getByLabel("Nueva contraseña").filter({ visible: true }).fill(nueva);
@@ -26,7 +26,7 @@ test("rechaza un enlace inválido y canjea una recuperación válida una sola ve
   await page.goto("/restablecimiento?" + new URLSearchParams({ TokenHash: token }));
   await page.getByLabel("Nueva contraseña").filter({ visible: true }).fill(nueva);
   await page.getByRole("button", { name: "Restablecer contraseña" }).click();
-  await expect(page.getByText("Contraseña restablecida. Inicia sesión de nuevo.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Contraseña restablecida. Inicia sesión de nuevo.").filter({ visible: true })).toBeVisible();
   expect((await request.post(endpoint("/api/auth/restablecimiento"), {
     data: { token, nuevaContrasena: contrasena },
   })).status()).toBe(401);
@@ -59,9 +59,9 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   await page.getByLabel("Nombre", { exact: true }).fill(name + " actualizado");
   await page.getByLabel("Celular").fill("8095550100");
   await page.getByRole("button", { name: "Guardar perfil" }).click();
-  await expect(page.getByText("Perfil actualizado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Perfil actualizado.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("link", { name: "Volver al perfil" }).click();
-  await expect(page.getByText("8095550100", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("8095550100", { exact: true }).filter({ visible: true })).toBeVisible();
   await nav.getByRole("link", { name: "Mis certificados" }).click();
   await expect(page.getByRole("heading", { name: "Mis certificados" })).toBeVisible();
   await nav.getByRole("link", { name: "Soporte" }).click();

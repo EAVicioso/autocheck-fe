@@ -50,7 +50,7 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
   await page.getByRole("main").getByRole("link", { name: "Agendar inspección" }).click();
   await selectSlot(page, fullStack ? (info.project.name === "mobile-webkit" ? 12 : 10) : 0);
   await page.getByRole("button", { name: "Simular pago" }).click();
-  await expect(page.getByText("Cita confirmada", { exact: true })).toBeVisible({ timeout: 25000 });
+  await expect(page.getByRole("main").getByText("Cita confirmada", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 25000 });
   await page.getByRole("link", { name: "Ver cita" }).click();
   await expect(page.getByRole("heading", { name: "Detalle de la cita" })).toBeVisible();
   const appointmentUrl = page.url();
@@ -58,7 +58,7 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
   await page.getByRole("button", { name: "Cancelar cita", exact: true }).click();
   await page.getByLabel("Motivo de cancelación").filter({ visible: true }).fill("Cambio de planes");
   await page.getByRole("button", { name: "Confirmar cancelación" }).click();
-  await expect(page.getByText("Cancelada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Cancelada", { exact: true }).filter({ visible: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Reservar otro horario" }).click();
   await expect(page.getByRole("link", { name: "Seleccionar centro" }).first()).toBeVisible();
@@ -73,14 +73,14 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
       await visitor.getByLabel("Correo electrónico").filter({ visible: true }).fill(email);
       await visitor.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");
       await visitor.getByRole("button", { name: "Registrarme" }).click();
-      await expect(visitor.getByText("Cuenta activa. Ya puedes iniciar sesión.")).toBeVisible();
+      await expect(visitor.getByRole("main").getByText("Cuenta activa. Ya puedes iniciar sesión.").filter({ visible: true })).toBeVisible();
       await visitor.goto(new URL("/login", appointmentUrl).href);
       await visitor.getByLabel("Correo electrónico").filter({ visible: true }).fill(email);
       await visitor.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");
       await visitor.getByRole("button", { name: "Iniciar sesión" }).click();
       await expect(visitor.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
       await visitor.goto(appointmentUrl);
-      await expect(visitor.getByText("El recurso no existe o no está disponible para tu cuenta.")).toBeVisible();
+      await expect(visitor.getByRole("main").getByRole("alert")).toHaveText("El recurso no existe o no está disponible para tu cuenta.");
       await expect(visitor.getByText(plate, { exact: true })).toHaveCount(0);
     } finally { await other.close(); }
   }
@@ -105,7 +105,7 @@ for (const [scenario, message] of [
     await expect(page.getByRole("definition").filter({ hasText: plate })).toBeVisible();
     await page.getByRole("button", { name: "Simular pago" }).click();
     if (scenario === "REVERTIDO") {
-      await expect(page.getByText("La retención venció. Elige otro horario.")).toBeVisible();
+      await expect(page.getByRole("main").getByText("La retención venció. Elige otro horario.").filter({ visible: true })).toBeVisible();
       const id = new URL(page.url()).pathname.split("/").at(-1);
       await request.post(endpoint("/__fixture/citizen-outcome"), { data: { id, estado: "REVERTIDO" } });
       await page.getByRole("button", { name: "Consultar estado" }).click();
@@ -116,7 +116,7 @@ for (const [scenario, message] of [
       await page.reload();
       await page.getByRole("button", { name: "Abandonar retención" }).click();
     }
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText(message, { exact: true }).filter({ visible: true })).toBeVisible();
   });
 }
 
@@ -139,10 +139,10 @@ test("PA-03 recupera un envío incierto con el mismo cuerpo y clave, incluso tra
     } else await route.continue();
   });
   await page.getByRole("button", { name: "Simular pago" }).click();
-  await expect(page.getByText("No se pudo confirmar el inicio. Reintenta el mismo envío.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("No se pudo confirmar el inicio. Reintenta el mismo envío.").filter({ visible: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Reintentar el mismo envío" }).click();
-  await expect(page.getByText("Cita confirmada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Cita confirmada", { exact: true }).filter({ visible: true })).toBeVisible();
   expect(starts).toHaveLength(2);
   expect(starts[0]).toBe(starts[1]);
 });
@@ -156,7 +156,7 @@ test("PA-03 muestra un horario ocupado y permite volver a elegir", async ({ page
   await createVehicle(page);
   await selectSlot(page);
   await page.getByRole("button", { name: "Simular pago" }).click();
-  await expect(page.getByText("Ese horario ya no está libre. Selecciona otro.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Ese horario ya no está libre. Selecciona otro.").filter({ visible: true })).toBeVisible();
   await page.getByRole("link", { name: "Cambiar horario" }).click();
   await expect(page.getByRole("list", { name: "Horarios libres" })).toBeVisible();
 });
@@ -204,7 +204,7 @@ test("edita el perfil y actualiza y archiva un vehículo propio", async ({ page 
   await page.getByRole("link", { name: "Editar perfil" }).click();
   await page.getByLabel("Celular").filter({ visible: true }).fill("8095550101");
   await page.getByRole("button", { name: "Guardar perfil" }).click();
-  await expect(page.getByText("Perfil actualizado.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Perfil actualizado.").filter({ visible: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Celular").filter({ visible: true })).toHaveValue("8095550101");
   await page.goto("/ciudadano/vehiculos/nuevo");

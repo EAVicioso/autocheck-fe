@@ -82,7 +82,7 @@ test("administración crea un centro y su rampa, configura horarios y consulta r
   const id = new URL(page.url()).pathname.split("/").at(-1);
   await page.getByLabel("Nombre de rampa").fill("Rampa web");
   await page.getByRole("button", { name: "Agregar rampa" }).click();
-  await expect(page.getByText("Rampa web · Activa")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Rampa web · Activa").filter({ visible: true })).toBeVisible();
   const monday = page.getByRole("group", { name: "Lunes" });
   await monday.getByLabel("Apertura").fill("480");
   await monday.getByLabel("Cierre").fill("1020");
