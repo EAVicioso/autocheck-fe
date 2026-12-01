@@ -29,14 +29,14 @@ function route(query: Record<string, string> = {}) {
 describe("historial y resultado ciudadano", () => {
   beforeEach(() => request.mockReset());
 
-  it("conserva el filtro y avanza una página de 20 registros con cursor nulo", async () => {
-    request.mockResolvedValue({ ok: true, body: { pagina: 1, siguienteCursor: null, items: entries } });
+  it("conserva el filtro y avanza una página de 20 registros de una API sin metadatos", async () => {
+    request.mockResolvedValue({ ok: true, body: { items: entries } });
     render(await VehicleHistory(route({ resultado: "Aprobado" })));
     expect(screen.queryByRole("link", { name: "Ver detalle" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Siguiente página" })).toHaveAttribute("href", expect.stringContaining("pagina=2"));
     expect(screen.getByRole("link", { name: "Siguiente página" })).toHaveAttribute("href", expect.stringContaining("resultado=Aprobado"));
     expect(request).toHaveBeenCalledWith("GET /api/vehiculos/{id}/historial", {
-      params: { id }, query: { cursor: undefined, resultado: "Aprobado", pagina: 1, tamano: 20 },
+      params: { id }, query: { cursor: undefined, estado: "CERRADA", resultado: "Aprobado", pagina: 1, tamano: 20 },
     });
   });
 
@@ -48,7 +48,7 @@ describe("historial y resultado ciudadano", () => {
     view.rerender(await VehicleHistory(route({ cursor: "next", pagina: "8" })));
     expect(screen.queryByRole("link", { name: "Siguiente página" })).not.toBeInTheDocument();
     expect(request).toHaveBeenLastCalledWith("GET /api/vehiculos/{id}/historial", {
-      params: { id }, query: { cursor: "next", resultado: undefined, pagina: 1, tamano: 20 },
+      params: { id }, query: { cursor: "next", estado: "CERRADA", resultado: undefined, tamano: 20 },
     });
   });
 
@@ -66,7 +66,7 @@ describe("historial y resultado ciudadano", () => {
       .mockResolvedValueOnce({ ok: true, body: { items: [] } });
     const view = render(await CitizenInspection(route()));
     expect(screen.queryByRole("button", { name: "Solicitar certificado" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Agendar reinspección" })).toHaveAttribute("href", "/ciudadano/citas/nueva?inspeccionAnteriorId=" + id);
+    expect(screen.getByRole("link", { name: "Agendar reinspección" })).toHaveAttribute("href", "/ciudadano/citas/nueva?vehiculo=" + id + "&anterior=" + id);
     view.rerender(await CitizenInspection(route()));
     expect(screen.getByRole("button", { name: "Solicitar certificado" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Agendar reinspección" })).not.toBeInTheDocument();

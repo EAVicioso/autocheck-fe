@@ -9,7 +9,7 @@ export function RecordTable({ title, columns, rows, empty = "No hay resultados."
   return <Card className="overflow-hidden p-0">
     <h2 className="px-6 py-4 text-lg font-semibold">{title}</h2>
     {rows.length ? <div tabIndex={0} role="region" aria-label={title} className="overflow-auto">
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-sm" aria-label={title}>
         <thead className="bg-brand-tint/50 text-primary"><tr>{columns.map(column =>
           <th key={column} scope="col" className="px-6 py-3">{column}</th>)}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.id} className="border-t border-brand-tint">

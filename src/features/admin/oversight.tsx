@@ -8,7 +8,7 @@ import { StatCard, UpdatedAt } from "@/components/ui/statistics";
 import { requireRole } from "@/features/identity/guards";
 import { portalError, portalRequest } from "@/features/inspections/backend";
 import { dominicanDateTime, dominicanDay } from "@/shared/dates/dominican";
-import { civilDay, pageIndex, pageSize, queryText, timeInstant, uuid } from "@/shared/forms/portal-input";
+import { civilDay, pageIndex, pageSize, uuid } from "@/shared/forms/portal-input";
 import type { Metricas } from "@/shared/api/contract.generated";
 import { adminAccess } from "./access";
 
@@ -22,7 +22,7 @@ function identifier(value: unknown) {
   return parsed.success ? parsed.data : undefined;
 }
 const percent = (value: number | null) => value === null ? null
-  : new Intl.NumberFormat("es-DO", { maximumFractionDigits: 1, style: "percent" }).format(value / 100);
+  : new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2, style: "percent" }).format(value / 100);
 
 function MetricsCards({ metrics }: { metrics: Metricas }) {
   return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -125,7 +125,7 @@ export async function Reports({ search }: { search: Search }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <label><span>Desde</span><DatePicker name="desde" defaultValue={desde} required /></label>
         <label><span>Hasta</span><DatePicker name="hasta" defaultValue={hasta} required /></label>
-        {admin.centroId === null && <label><span>ID del centro</span><Input name="centroId" defaultValue={centroId} maxLength={36} /></label>}
+        <label><span>ID del centro</span><Input name="centroId" defaultValue={centroId} readOnly={admin.centroId !== null} maxLength={36} /></label>
         <label><span>ID de rampa</span><Input name="rampaId" defaultValue={rampaId} maxLength={36} /></label>
         <label><span>ID de inspector</span><Input name="inspectorId" defaultValue={inspectorId} maxLength={36} /></label>
       </div>
@@ -133,8 +133,8 @@ export async function Reports({ search }: { search: Search }) {
     </form></Card>
     {metrics?.ok && <>
       <MetricsCards metrics={metrics.body} />
-      <RecordTable title="Inspecciones por día y rampa" columns={["Día", "Centro", "Rampa", "Cerradas", "Aprobadas", "Rechazadas"]} rows={metrics.body.items.map(item => ({
-        id: [item.dia,item.centroId,item.rampaId,item.inspectorId].join("-"), cells: [item.dia, item.centroId, item.rampaId, item.cerradas, item.aprobadas, item.rechazadas],
+      <RecordTable title="Inspecciones por día y rampa" columns={["Día", "Centro", "Rampa", "Cerradas", "Aprobadas", "Rechazadas", "Porcentaje de rechazo"]} rows={metrics.body.items.map(item => ({
+        id: [item.dia,item.centroId,item.rampaId,item.inspectorId].join("-"), cells: [item.dia, item.centroId, item.rampaId, item.cerradas, item.aprobadas, item.rechazadas, percent(item.porcentajeRechazo) ?? "Sin datos"],
       }))} />
       <Pager path={path} page={page} more={metrics.body.items.length === pageSize} filters={filters} />
     </>}
@@ -150,42 +150,5 @@ export async function Reports({ search }: { search: Search }) {
     {metrics && !metrics.ok && <AlertBanner variant="error">{portalError(metrics)}</AlertBanner>}
     {alerts && !alerts.ok && <AlertBanner variant="error">{portalError(alerts)}</AlertBanner>}
     {!metrics && !alerts && <AlertBanner variant="error">{portalError(null)}</AlertBanner>}
-  </>;
-}
-
-export async function Audit({ search }: { search: Search }) {
-  if (!await adminAccess("auditoria.consultar", { global: true })) return <AlertBanner variant="error">Sesión no disponible.</AlertBanner>;
-  const page = pageIndex(search.pagina);
-  const operation = queryText(search.operacion, 128);
-  const entity = queryText(search.entidad, 256);
-  const actor = identifier(search.actorId);
-  const cursor = queryText(search.cursor, 1024);
-  const from = date(search.desde);
-  const to = date(search.hasta);
-  const path = "/admin/auditoria";
-  const result = await portalRequest("GET /api/auditorias", { query: {
-    operacion: operation, entidad: entity, actorId: actor, cursor, pagina: cursor ? undefined : page, tamano: pageSize,
-    desdeUtc: from && timeInstant.parse(from + "T00:00:00-04:00"),
-    hastaUtc: to && timeInstant.parse(to + "T23:59:59.9999999-04:00"),
-  } });
-  return <>
-    <PageHeader title="Auditoría" description="Consulta eventos registrados por el backend." />
-    <Card><form action={path} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <label><span>Operación exacta</span><Input name="operacion" defaultValue={operation} maxLength={128} /></label>
-        <label><span>Entidad exacta</span><Input name="entidad" defaultValue={entity} maxLength={256} /></label>
-        <label><span>ID del actor</span><Input name="actorId" defaultValue={actor} maxLength={36} /></label>
-        <label><span>Desde (Santo Domingo)</span><DatePicker name="desde" defaultValue={from} /></label>
-        <label><span>Hasta (Santo Domingo)</span><DatePicker name="hasta" defaultValue={to} /></label>
-      </div>
-      <Button type="submit">Buscar eventos</Button>
-    </form></Card>
-    {result?.ok ? <>
-      <RecordTable title="Eventos de auditoría" columns={["Fecha y hora", "Operación", "Entidad", "Correlación"]} rows={result.body.items.map(item => ({
-        id: item.id, cells: [dominicanDateTime(item.fechaUtc), item.operacion, item.entidad, item.correlacion],
-      }))} />
-      <Pager path={path} page={page} cursor={result.body.siguienteCursor} more={!Object.hasOwn(result.body, "siguienteCursor") && result.body.items.length === pageSize}
-        filters={{ operacion: operation, entidad: entity, actorId: actor, desde: from, hasta: to }} />
-    </> : <AlertBanner variant="error">{portalError(result)}</AlertBanner>}
   </>;
 }

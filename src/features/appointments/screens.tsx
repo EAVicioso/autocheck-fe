@@ -1,21 +1,20 @@
 import Link from "next/link";
-import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/features/identity/guards";
 import { portalError, portalRequest } from "@/features/inspections/backend";
 import { appointmentLabels } from "@/features/citizen/screens";
-import { ActionForm } from "@/components/ui/action-form";
-import { ActionLink, Button, DatePicker, Select, Textarea } from "@/components/ui/controls";
-import { CountdownTimer } from "@/components/ui/countdown-timer";
+import { ActionLink, Button, DatePicker, Select } from "@/components/ui/controls";
+import { PaymentStatus } from "@/features/payments/status";
 import { AlertBanner, EmptyState } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
 import { Pager, RecordTable } from "@/components/ui/records";
 import { Stepper } from "@/components/ui/stepper";
 import { dominicanDateTime, dominicanDay, isFutureInstant } from "@/shared/dates/dominican";
 import { civilDay, pageIndex, pageSize, timeInstant, uuid } from "@/shared/forms/portal-input";
-import type { EstadoCita, EstadoPago } from "@/shared/api/contract.generated";
-import { abandonPayment, cancelAppointment, startPayment } from "./actions";
-import { CheckPayment, Slots } from "./live";
+import type { EstadoCita } from "@/shared/api/contract.generated";
+import { CancelAppointment } from "./cancel";
+import { PaymentConfirmation } from "./payment-confirmation";
+import { Slots } from "./live";
 
 type Search = Record<string, string | string[] | undefined>;
 const list = "/ciudadano/citas";
@@ -64,10 +63,28 @@ export async function AppointmentList({ search }: { search: Search }) {
 }
 
 export async function BookingScreen({ search }: { search: Search }) {
-  if (!await requireRole("Ciudadano")) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
-  const vehicle = idOf(search.vehiculo);
+  const actor = await requireRole("Ciudadano");
+  if (!actor) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
+  let vehicle = idOf(search.vehiculo);
   const center = idOf(search.centro);
-  const previous = idOf(search.anterior);
+  const previous = idOf(search.anterior ?? search.inspeccionAnteriorId);
+  if (previous) {
+    const result = await portalRequest("GET /api/inspecciones/{id}", { params: { id: previous } });
+    if (!result?.ok) {
+      return <AlertBanner variant="error">{result && [403, 404].includes(result.status)
+        ? "La inspección indicada no está disponible para reinspección." : portalError(result)}</AlertBanner>;
+    }
+    if (result.body.estado !== "CERRADA" || result.body.resultado !== "Rechazado"
+      || (search.vehiculo !== undefined && vehicle !== result.body.vehiculoId)) {
+      return <AlertBanner variant="error">La inspección indicada no está disponible para reinspección.</AlertBanner>;
+    }
+    vehicle = result.body.vehiculoId;
+    const available = await portalRequest("GET /api/vehiculos/{id}", { params: { id: vehicle } });
+    if (!available?.ok || available.body.archivadoUtc) {
+      return <AlertBanner variant="error">{available?.ok ? "El vehículo de la reinspección ya no está activo."
+        : portalError(available)}</AlertBanner>;
+    }
+  }
   const day = getDate(search.fecha) || dominicanDay();
   const ramp = idOf(search.rampa);
   const instant = timeInstant.safeParse(search.inicio);
@@ -80,7 +97,7 @@ export async function BookingScreen({ search }: { search: Search }) {
     {!vehicle ? <SelectVehicle page={page} /> : !center ?
       <SelectCenter vehicle={vehicle} previous={previous} page={page} /> : !ramp || !instant.success ?
       <SelectDay vehicle={vehicle} center={center} previous={previous} day={day} /> :
-      <ConfirmBooking vehicle={vehicle} center={center} previous={previous} day={day} ramp={ramp} instant={instant.data} />}
+      <ConfirmBooking actor={actor.id} vehicle={vehicle} center={center} previous={previous} day={day} ramp={ramp} instant={instant.data} />}
   </>;
 }
 
@@ -94,7 +111,7 @@ async function SelectVehicle({ page }: { page: number }) {
       {result.body.items.length ? <div className="grid gap-3 sm:grid-cols-2">{result.body.items.map(item =>
         <ActionLink secondary key={item.id} href={bookingUrl({ vehiculo: item.id })}>{item.matricula} · {item.anio}</ActionLink>)}</div> :
         <EmptyState message="Registra un vehículo antes de solicitar una cita." />}
-      <ActionLink secondary href="/ciudadano/vehiculos/nuevo">Registrar vehículo</ActionLink>
+      <ActionLink secondary href="/ciudadano/vehiculos/nuevo?reserva=1">Registrar vehículo para agendar</ActionLink>
     </Card>
     <Pager path={create} page={page} more={result.body.items.length === pageSize} />
   </>;
@@ -140,8 +157,8 @@ async function SelectDay({ vehicle, center, previous, day }: { vehicle: string; 
   </Card>;
 }
 
-async function ConfirmBooking({ vehicle, center, previous, day, ramp, instant }: {
-  vehicle: string; center: string; previous?: string; day: string; ramp: string; instant: string;
+async function ConfirmBooking({ actor, vehicle, center, previous, day, ramp, instant }: {
+  actor: string; vehicle: string; center: string; previous?: string; day: string; ramp: string; instant: string;
 }) {
   const [car, facility] = await Promise.all([
     portalRequest("GET /api/vehiculos/{id}", { params: { id: vehicle } }),
@@ -158,11 +175,9 @@ async function ConfirmBooking({ vehicle, center, previous, day, ramp, instant }:
       <div><dt className="text-muted">Servicio</dt><dd>{previous ? "Reinspección" : "Inspección"}</dd></div>
     </dl>
     <AlertBanner>Pago simulado. El sistema retiene el horario por cinco minutos y muestra el monto informado por la API.</AlertBanner>
-    <ActionForm action={startPayment.bind(null, { vehiculoId: vehicle, centroId: center, rampaId: ramp, inicioUtc: instant, inspeccionAnteriorId: previous }, randomUUID())} submit="Simular pago">
-      <label className="block space-y-1"><span>Escenario de prueba</span><Select name="escenario" defaultValue="APROBADO">
-        <option value="APROBADO">Aprobar pago</option><option value="RECHAZADO">Rechazar pago</option><option value="ERROR">Simular error</option>
-      </Select></label>
-    </ActionForm>
+    <PaymentConfirmation actor={actor} selection={{
+      vehiculoId: vehicle, centroId: center, rampaId: ramp, inicioUtc: instant, inspeccionAnteriorId: previous,
+    }} />
     <Link href={bookingUrl({ vehiculo: vehicle, centro: center, fecha: day, anterior: previous })}>Cambiar horario</Link>
   </Card>;
 }
@@ -192,46 +207,25 @@ export async function AppointmentDetail({ id, cancelled }: { id: string; cancell
       </dl>
       {cita.inspeccionAnteriorId && <Link href={"/ciudadano/inspecciones/" + cita.inspeccionAnteriorId}>Ver inspección anterior</Link>}
       {cita.estado === "COMPLETADA" && <ActionLink secondary href={"/ciudadano/historial/" + cita.vehiculoId}>Consultar resultado</ActionLink>}
-      {cita.estado === "CANCELADA" && <ActionLink secondary href={bookingUrl({ vehiculo: cita.vehiculoId, anterior: cita.inspeccionAnteriorId ?? undefined })}>Elegir otro horario</ActionLink>}
+      {cita.estado === "CANCELADA" && <ActionLink secondary href={bookingUrl({ vehiculo: cita.vehiculoId, anterior: cita.inspeccionAnteriorId ?? undefined })}>Reservar otro horario</ActionLink>}
     </Card>
     {canCancel && <Card className="space-y-4">
       <h2 className="text-lg font-semibold">Cancelar cita</h2>
       <p className="text-muted">Se liberará el horario. Después de cancelar puedes reservar otro.</p>
-      <ActionForm action={cancelAppointment.bind(null, cita.id, randomUUID())} submit="Confirmar cancelación" danger>
-        <label className="block space-y-1"><span>Motivo</span><Textarea name="motivo" required maxLength={300} /></label>
-      </ActionForm>
+      <CancelAppointment id={cita.id} inicioUtc={cita.inicioUtc}
+        reschedule={bookingUrl({ vehiculo: cita.vehiculoId, anterior: cita.inspeccionAnteriorId ?? undefined })} />
     </Card>}
   </>;
 }
 
-const paymentLabels: Record<EstadoPago, string> = {
-  PENDIENTE: "Pago en proceso", APROBADO: "Pago aprobado", RECHAZADO: "Pago rechazado",
-  ERROR: "Error en la simulación", VENCIDO: "Retención vencida", ABANDONADO: "Retención abandonada", REVERTIDO: "Pago revertido",
-};
 export async function PaymentDetail({ id }: { id: string }) {
   if (!uuid.safeParse(id).success) notFound();
-  if (!await requireRole("Ciudadano")) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
+  const actor = await requireRole("Ciudadano");
+  if (!actor) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
   const result = await portalRequest("GET /api/pagos/intentos/{id}", { params: { id } });
   if (!result?.ok) return <AlertBanner variant="error">{portalError(result)}</AlertBanner>;
-  const payment = result.body;
-  const confirmed = payment.estado === "APROBADO" && payment.citaId
-    ? await portalRequest("GET /api/citas/{id}", { params: { id: payment.citaId } }) : null;
   return <>
     <PageHeader title="Estado del pago de prueba" />
-    <Card className="max-w-2xl space-y-4">
-      <h2 className="text-xl font-semibold">{paymentLabels[payment.estado] ?? "Estado no disponible"}</h2>
-      <p>{new Intl.NumberFormat("es-DO", { style: "currency", currency: payment.moneda }).format(payment.monto)}</p>
-      {payment.estado === "PENDIENTE" ? <>
-        <p>Tiempo restante <CountdownTimer expiresAtUtc={payment.expiraUtc} /></p>
-        <CheckPayment expiresAt={payment.expiraUtc} />
-        <ActionForm action={abandonPayment.bind(null, payment.retencionId)} submit="Liberar horario" danger />
-      </> : confirmed?.ok ? <>
-        <AlertBanner>Cita {appointmentLabels[confirmed.body.estado].toLowerCase()} · {dominicanDateTime(confirmed.body.inicioUtc)}.</AlertBanner>
-        <ActionLink href={list + "/" + confirmed.body.id}>Ver cita</ActionLink>
-      </> : payment.estado === "APROBADO" ? <>
-        <AlertBanner>El pago fue aprobado. Vuelve a consultar la cita para confirmar la reserva.</AlertBanner>
-        <CheckPayment expiresAt={payment.expiraUtc} />
-      </> : <ActionLink href={create}>Seleccionar otro horario</ActionLink>}
-    </Card>
+    <PaymentStatus actor={actor.id} initial={result.body} />
   </>;
 }

@@ -10,6 +10,7 @@ const users = new Map(["ciudadano", "inspector", "admin"].map((role, index) => [
 ]));
 const sessions = new Map();
 const recovery = new Map();
+const usedRecoveryHashes = new Set();
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 function issue(user, sessionId = randomUUID(), refreshable = true) {
@@ -69,7 +70,8 @@ createServer(keys, async (request, response) => {
     if (pathname === "/auth/v1/verify") {
       const prefix = "e2e-reset:";
       const user = input.token_hash?.startsWith(prefix) ? users.get(input.token_hash.slice(prefix.length)) : undefined;
-      if (!user || [...recovery.values()].includes(user)) return json(response, 400, {});
+      if (!user || usedRecoveryHashes.has(input.token_hash)) return json(response, 400, {});
+      usedRecoveryHashes.add(input.token_hash);
       const { access_token } = issue(user, undefined, false);
       recovery.set(access_token, user);
       return json(response, 200, { access_token, user: { id: user.id } });

@@ -39,7 +39,7 @@ it("conserva el redirect de la sesión y no invoca la mutación", async () => {
 });
 
 it.each([
-  [false, "/ciudadano/vehiculos"],
+  [false, "/ciudadano/vehiculos/" + id],
   [true, "/ciudadano/citas/nueva?vehiculo=" + id],
 ])("redirige el alta según el origen de la reserva (%s)", async (booking, destination) => {
   context.mockResolvedValueOnce({ api: { request } } as unknown as Awaited<ReturnType<typeof citizenContext>>);

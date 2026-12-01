@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import type { Bloque, Pago, Session, Vehiculo } from "../../src/shared/api/contract.generated";
+import type { Bloque, Inspeccion, Pago, Session, Vehiculo } from "../../src/shared/api/contract.generated";
 import { dominicanDay } from "../../src/shared/dates/dominican";
 import { actors, ids } from "./srs";
 
@@ -10,11 +10,20 @@ const fixtureSessions = new Map<Actor, Session>();
 
 export function endpoint(path: string) { return upstream + path; }
 
-export async function loginPage(page: Page, actor: Actor) {
+export async function loginPage(page: Page, actor: Actor, retryRateLimit = false) {
   await page.goto("/login");
   await page.getByLabel("Correo electrónico").filter({ visible: true }).fill(actors[actor].correo);
   await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(actors[actor].contrasena);
-  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  const login = () => page.getByRole("button", { name: "Iniciar sesión" }).click();
+  if (!retryRateLimit) return login();
+  const responsePromise = page.waitForResponse(response => new URL(response.url()).pathname === "/api/session/login");
+  await login();
+  const response = await responsePromise;
+  if (response.status() !== 429 || (await response.json()).codigo === "CUENTA_BLOQUEADA") return;
+  const wait = Number(response.headers()["retry-after"] ?? 60);
+  if (!Number.isFinite(wait) || wait < 1 || wait > 60) return;
+  await new Promise(resolve => setTimeout(resolve, (wait + 1) * 1000));
+  await login();
 }
 
 async function checked<T>(response: APIResponse, expected: number): Promise<T> {
@@ -87,4 +96,13 @@ export async function prepareAssignedAppointment(request: APIRequestContext, off
   });
   expect(assignment.status()).toBe(200);
   return { vehicle, payment, citizen };
+}
+
+export async function prepareInspection(request: APIRequestContext, offset: number) {
+  const context = await prepareAssignedAppointment(request, offset);
+  const inspector = await authorize(request, "inspector");
+  const inspection = await checked<Inspeccion>(await request.post(endpoint("/api/inspecciones"), {
+    headers: idem(inspector), data: { citaId: context.payment.citaId },
+  }), 201);
+  return { ...context, inspection, inspector };
 }

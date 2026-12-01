@@ -46,7 +46,7 @@ export async function VehicleHistory({ params, searchParams }: PageProps<"/ciuda
   if (!inspectionIdSchema.safeParse(id).success) notFound();
   if (!await requireRole("Ciudadano")) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
   const filter = resultado === "Aprobado" || resultado === "Rechazado" ? resultado : undefined;
-  const marker = typeof cursor === "string" && cursor.length <= 1024 ? cursor : undefined;
+  const marker = typeof cursor === "string" && cursor.length > 0 && cursor.length <= 1024 ? cursor : undefined;
   const path = historyPath + "/" + id;
   const page = marker ? 1 : pageNumber(pagina);
   const response = await portalRequest("GET /api/vehiculos/{id}/historial", {
@@ -56,7 +56,7 @@ export async function VehicleHistory({ params, searchParams }: PageProps<"/ciuda
   const history = response?.ok ? response.body : null;
   // Older backend branches return only items and ignore the result filter.
   const paginatedByOffset = history !== null && !Object.hasOwn(history, "siguienteCursor");
-  const inspections = history?.items.filter((item) => !paginatedByOffset || !filter || item.resultado === filter) ?? [];
+  const inspections = history?.items.filter((item) => !filter || item.resultado === filter) ?? [];
   return <>
     <Link className={linkStyle} href={historyPath}>Volver a vehículos</Link>
     <PageHeader title="Inspecciones del vehículo" />

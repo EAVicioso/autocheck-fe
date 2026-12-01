@@ -3,15 +3,15 @@ import { CalendarDays, CarFront, ClipboardCheck, UserRound } from "lucide-react"
 import { notFound } from "next/navigation";
 import { requireRole } from "@/features/identity/guards";
 import { portalError, portalRequest } from "@/features/inspections/backend";
-import { ActionLink, Input, Select } from "@/components/ui/controls";
-import { ActionForm } from "@/components/ui/action-form";
+import { ActionLink } from "@/components/ui/controls";
 import { AlertBanner, EmptyState } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
 import { Pager, RecordTable } from "@/components/ui/records";
 import { dominicanDateTime, dominicanDay } from "@/shared/dates/dominican";
 import { pageIndex, pageSize, uuid } from "@/shared/forms/portal-input";
-import type { CatalogoItem, CatalogoTipo, Vehiculo } from "@/shared/api/contract.generated";
-import { saveProfile, saveVehicle } from "./actions";
+import type { CatalogoItem, CatalogoTipo } from "@/shared/api/contract.generated";
+import { saveProfile } from "./profile-action";
+import { ProfileForm } from "./profile-form";
 
 const vehiclePath = "/ciudadano/vehiculos";
 const profilePath = "/ciudadano/perfil";
@@ -77,11 +77,10 @@ export async function ProfileScreen({ edit = false, saved = false }: { edit?: bo
         <span className="grid size-14 place-items-center rounded-full bg-brand-tint"><UserRound aria-hidden /></span>
         <div><h2 className="text-xl font-semibold">{user.nombre}</h2><p className="text-sm text-muted">{user.rol}</p></div>
       </div>
-      {edit ? <ActionForm action={saveProfile.bind(null, user.version)} submit="Guardar perfil">
-        <label className="block space-y-1"><span>Nombre</span><Input name="nombre" required maxLength={120} defaultValue={user.nombre} /></label>
-        <label className="block space-y-1"><span>Celular</span><Input name="celular" type="tel" maxLength={30} defaultValue={user.celular} /></label>
-        <Link href={profilePath}>Cancelar edición</Link>
-      </ActionForm> : <dl className="grid gap-4 sm:grid-cols-2">
+      {edit ? <>
+        <ProfileForm save={saveProfile.bind(null, user.version)} values={{ nombre: user.nombre, celular: user.celular }} />
+        <Link href={profilePath}>Volver al perfil</Link>
+      </> : <dl className="grid gap-4 sm:grid-cols-2">
         <div><dt className="text-sm text-muted">Correo electrónico</dt><dd>{user.correo}</dd></div>
         <div><dt className="text-sm text-muted">Celular</dt><dd>{user.celular || "Sin registrar"}</dd></div>
       </dl>}
@@ -117,38 +116,21 @@ async function catalog(tipo: CatalogoTipo): Promise<CatalogoItem[] | null> {
   return items;
 }
 
-function VehicleFields({ vehicle, models, colors }: { vehicle?: Vehiculo; models: CatalogoItem[]; colors: CatalogoItem[] }) {
-  return <div className="grid gap-4 sm:grid-cols-2">
-    <label className="space-y-1"><span>Matrícula</span><Input name="matricula" defaultValue={vehicle?.matricula} required maxLength={20} pattern={"[A-Za-z0-9\\-]+"} /></label>
-    <label className="space-y-1"><span>VIN</span><Input name="vin" defaultValue={vehicle?.vin} required minLength={17} maxLength={17} /></label>
-    <label className="space-y-1"><span>Año</span><Input name="anio" type="number" defaultValue={vehicle?.anio} min={1900} max={2100} required /></label>
-    <label className="space-y-1"><span>Modelo</span><Select name="modeloId" defaultValue={vehicle?.modeloId || ""} required>
-      <option value="">Selecciona un modelo</option>{models.map(model => <option key={model.id} value={model.id}>{model.nombre}</option>)}
-    </Select></label>
-    <label className="space-y-1"><span>Color</span><Select name="colorId" defaultValue={vehicle?.colorId || ""} required>
-      <option value="">Selecciona un color</option>{colors.map(color => <option key={color.id} value={color.id}>{color.nombre}</option>)}
-    </Select></label>
-  </div>;
-}
-
-export async function VehicleScreen({ id, edit = false, saved = false }: { id?: string; edit?: boolean; saved?: boolean }) {
+export async function VehicleScreen({ id, saved = false }: { id: string; saved?: boolean }) {
+  if (!uuid.safeParse(id).success) notFound();
   if (!await requireRole("Ciudadano")) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
-  if (id && !uuid.safeParse(id).success) notFound();
   const [models, colors, detail] = await Promise.all([
     catalog("modelos"), catalog("colores"),
-    id ? portalRequest("GET /api/vehiculos/{id}", { params: { id } }) : null,
+    portalRequest("GET /api/vehiculos/{id}", { params: { id } }),
   ]);
-  if (id && !detail?.ok) return <AlertBanner variant="error">{portalError(detail)}</AlertBanner>;
-  const vehicle = detail?.ok ? detail.body : undefined;
+  if (!detail?.ok) return <AlertBanner variant="error">{portalError(detail)}</AlertBanner>;
+  const vehicle = detail.body;
   return <>
     <Link href={vehiclePath}>Volver a mis vehículos</Link>
-    <PageHeader title={vehicle ? edit ? "Editar vehículo" : vehicle.matricula : "Registrar vehículo"} />
+    <PageHeader title={vehicle.matricula} />
     {saved && <AlertBanner>Vehículo guardado.</AlertBanner>}
     <Card className="max-w-3xl space-y-4">
-      {edit || !vehicle ? models?.length && colors?.length ? <ActionForm action={saveVehicle.bind(null, id ?? null, vehicle?.version)} submit="Guardar vehículo">
-        <VehicleFields vehicle={vehicle} models={models} colors={colors} />
-      </ActionForm> : <AlertBanner variant="error">No se pudieron cargar los modelos y colores disponibles.</AlertBanner> : <>
-        <dl className="grid gap-4 sm:grid-cols-2">
+          <dl className="grid gap-4 sm:grid-cols-2">
           <div><dt className="text-sm text-muted">VIN</dt><dd>{vehicle.vin}</dd></div>
           <div><dt className="text-sm text-muted">Año</dt><dd>{vehicle.anio}</dd></div>
           <div><dt className="text-sm text-muted">Modelo</dt><dd>{models?.find(item => item.id === vehicle.modeloId)?.nombre ?? "No disponible"}</dd></div>
@@ -159,7 +141,6 @@ export async function VehicleScreen({ id, edit = false, saved = false }: { id?: 
           <ActionLink secondary href={"/ciudadano/historial/" + id}>Ver historial</ActionLink>
           <ActionLink secondary href={{ pathname: "/ciudadano/citas/nueva", query: { vehiculo: id } }}>Agendar inspección</ActionLink>
         </div>
-      </>}
     </Card>
   </>;
 }

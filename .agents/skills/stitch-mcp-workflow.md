@@ -20,6 +20,10 @@ la confirmación y el resultado. La paleta y el espaciado vigentes vienen de
 [DESIGN.md](../../DESIGN.md). La comparación con Stitch en vivo queda pendiente
 porque el proyecto no estuvo disponible desde este entorno.
 
+## Revisión de regresiones del PR #8
+
+El 30 de noviembre se contrastaron los HTML de registro de inspección (`93d0019fe55045eaa9d20eaa729e9e95`), decisión final (`1aae16fe858a442681ce25f93d97d6ba`), resumen de pago (`42f39b7b153d4e439a1d2f5aea3a4703`) y perfil (`86bfda3ab90c4321bd8c615afdd00a25`). Las correcciones conservan la jerarquía de los pasos y las acciones de cada vista.
+
 ## Inventario
 
 Usa `projects/11913831292782401288/screens/{id}` para recuperar un recurso. Dimensiones de lienzo en píxeles.

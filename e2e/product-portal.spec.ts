@@ -20,6 +20,7 @@ test("portal ciudadano registra vehículo, consulta disponibilidad, confirma y c
   await page.getByLabel("Matrícula").fill(plate);
   await page.getByLabel("VIN").fill("E2EACWEBX" + suffix);
   await page.getByLabel("Año", { exact: true }).fill("2024");
+  await page.getByLabel("Marca").selectOption({ index: 1 });
   await page.getByLabel("Modelo").selectOption({ index: 1 });
   await page.getByLabel("Color").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Guardar vehículo" }).click();
@@ -30,7 +31,7 @@ test("portal ciudadano registra vehículo, consulta disponibilidad, confirma y c
   expect(await car.json()).toMatchObject({ matricula: plate, anio: 2024 });
   await page.getByRole("link", { name: "Editar vehículo" }).click();
   await expect(page.getByRole("heading", { name: "Editar vehículo", exact: true })).toBeVisible();
-  await page.getByRole("spinbutton", { name: "Año", exact: true }).fill("2025");
+  await page.getByRole("textbox", { name: "Año", exact: true }).fill("2025");
   await page.getByRole("button", { name: "Guardar vehículo" }).click();
   await expect(page.getByRole("definition").filter({ hasText: /^2025$/ })).toBeVisible();
   const updated = await request.get(endpoint("/api/vehiculos/" + carId), { headers });
@@ -56,7 +57,8 @@ test("portal ciudadano registra vehículo, consulta disponibilidad, confirma y c
   await page.getByRole("link", { name: "Ver cita", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confirmada", exact: true })).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").at(-1);
-  await page.getByLabel("Motivo").fill("Prueba de cancelación del portal");
+  await page.getByRole("button", { name: "Cancelar cita", exact: true }).click();
+  await page.getByLabel("Motivo de cancelación").fill("Prueba de cancelación del portal");
   await page.getByRole("button", { name: "Confirmar cancelación" }).click();
   await expect(page.getByRole("heading", { name: "Cancelada", exact: true })).toBeVisible();
   const appointment = await request.get(endpoint("/api/citas/" + id), { headers });
@@ -95,7 +97,7 @@ test("administración crea un centro y su rampa, configura horarios y consulta r
   await page.getByRole("link", { name: "Ver alertas" }).click();
   await expect(page.getByRole("heading", { name: "Ventanas con alerta" })).toBeVisible();
   await nav.getByRole("link", { name: "Auditoría" }).click();
-  await expect(page.getByRole("heading", { name: "Eventos de auditoría" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Registro de auditoría" })).toBeVisible();
   await nav.getByRole("link", { name: "Usuarios y roles" }).click();
   await expect(page.getByText(actors.admin.correo)).toBeAttached();
 });

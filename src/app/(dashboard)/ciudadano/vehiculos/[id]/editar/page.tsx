@@ -1,8 +1,8 @@
 import { PortalPage } from "@/components/ui/layout";
-import { VehicleScreen } from "@/features/citizen/screens";
+import { VehicleEditor } from "@/features/vehicles/pages";
 
 export default function Page(props: PageProps<"/ciudadano/vehiculos/[id]/editar">) {
   return <PortalPage><Content {...props} /></PortalPage>;
 }
 
-async function Content({ params }: PageProps<"/ciudadano/vehiculos/[id]/editar">) { return <VehicleScreen id={(await params).id} edit />; }
+async function Content({ params }: PageProps<"/ciudadano/vehiculos/[id]/editar">) { return <VehicleEditor id={(await params).id} />; }

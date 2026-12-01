@@ -23,10 +23,6 @@ type Field<T extends FieldValues> = {
   autoComplete?: string;
 };
 
-const subscribeHydration = () => () => {};
-const isHydrated = () => true;
-const beforeHydration = () => false;
-
 function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label, steps, submit }: {
   resolver: Resolver<T>;
   defaults: DefaultValues<T>;
@@ -60,6 +56,11 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
       const rateLimited = error instanceof SessionActionError && error.status === 429;
       const fallback = retryAfter > 0 ? "Vuelve a intentar en " + retryAfter + " s."
         : rateLimited ? "Demasiadas solicitudes. Espera un minuto y vuelve a intentar." : "La solicitud no pudo completarse.";
+      if (rateLimited && problem?.codigo === "CUENTA_BLOQUEADA") {
+        setMessage(problem.detail ?? (retryAfter > 0 ? "Cuenta bloqueada. " + fallback
+          : "Cuenta bloqueada. El bloqueo dura 15 minutos desde el quinto intento fallido."));
+        return;
+      }
       if (rateLimited && (!problem?.codigo || problem.codigo === "SOLICITUD_RECHAZADA")) {
         setMessage(fallback);
         return;

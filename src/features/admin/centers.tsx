@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Building2, Plus } from "lucide-react";
 import { notFound } from "next/navigation";
-import { ActionForm } from "@/components/ui/action-form";
+import { AdminForm } from "./forms";
 import { ActionLink, Button, Checkbox, Input } from "@/components/ui/controls";
 import { AlertBanner, EmptyState } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
@@ -51,14 +51,14 @@ function CenterFields({ center }: { center?: Centro }) {
 export async function NewCenter() {
   if (!await adminAccess("centros.gestionar", { global: true })) return <AlertBanner variant="error">Sesión no disponible.</AlertBanner>;
   return <><Link href={path}>Volver a centros</Link><PageHeader title="Nuevo centro de inspección" />
-    <Card className="max-w-2xl"><ActionForm action={saveCenter.bind(null, null)} submit="Crear centro"><CenterFields /></ActionForm></Card></>;
+    <Card className="max-w-2xl"><AdminForm action={saveCenter.bind(null, null)} label="Crear centro"><CenterFields /></AdminForm></Card></>;
 }
 
 function RampEditor({ center, ramp }: { center: string; ramp?: Rampa }) {
-  return <ActionForm action={saveRamp.bind(null, center, ramp?.id ?? null)} submit={ramp ? "Guardar rampa" : "Agregar rampa"}>
+  return <AdminForm action={saveRamp.bind(null, center, ramp?.id ?? null)} label={ramp ? "Guardar rampa" : "Agregar rampa"}>
     <label className="block space-y-1"><span>Nombre de rampa</span><Input name="nombre" required maxLength={80} defaultValue={ramp?.nombre} /></label>
     <Checkbox name="activa" label="Rampa activa" defaultChecked={ramp?.activa ?? true} />
-  </ActionForm>;
+  </AdminForm>;
 }
 
 export async function CenterDetails({ id, saved }: { id: string; saved: boolean }) {
@@ -79,13 +79,14 @@ export async function CenterDetails({ id, saved }: { id: string; saved: boolean 
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Información del centro</h2>
         <p className="text-sm text-muted">{centro.id}</p>
-        <ActionForm action={saveCenter.bind(null, id)} submit="Guardar centro">
+        <AdminForm action={saveCenter.bind(null, id)} label="Guardar centro">
           <CenterFields center={centro} />
           <p className="text-sm text-muted">Desactivar el centro impide nuevas reservas. Las citas vigentes pueden bloquear el cambio.</p>
-        </ActionForm>
+        </AdminForm>
       </Card>
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Rampas</h2>
+        <p>Capacidad simultánea: {centro.activo ? rampas.filter(ramp => ramp.activa).length : 0}</p>
         {rampas.length ? rampas.map(ramp => <details key={ramp.id} className="rounded-control bg-brand-tint/30 p-3">
           <summary className="cursor-pointer font-semibold">{ramp.nombre} · {ramp.activa ? "Activa" : "Inactiva"}</summary>
           <div className="pt-4"><RampEditor center={id} ramp={ramp} /></div>
@@ -98,7 +99,7 @@ export async function CenterDetails({ id, saved }: { id: string; saved: boolean 
     <Card className="space-y-4">
       <h2 className="text-lg font-semibold">Horario de atención</h2>
       <p className="text-sm text-muted">Minutos desde medianoche en Santo Domingo, en intervalos de 30. Deja ambos campos vacíos en los días cerrados.</p>
-      <ActionForm action={saveSchedule.bind(null, id)} submit="Guardar horarios">
+      <AdminForm action={saveSchedule.bind(null, id)} label="Guardar horarios">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{weekdays.map((day, index) => {
           const hours = horarios.find(value => value.dia === index);
           return <fieldset key={day} className="grid grid-cols-2 gap-2 rounded-control bg-brand-tint/30 p-3">
@@ -107,7 +108,7 @@ export async function CenterDetails({ id, saved }: { id: string; saved: boolean 
             <label><span className="text-sm">Cierre</span><Input type="number" name={"cierra-" + index} min={30} max={1440} step={30} defaultValue={hours?.cierreMinutos} /></label>
           </fieldset>;
         })}</div>
-      </ActionForm>
+      </AdminForm>
     </Card>
   </>;
 }

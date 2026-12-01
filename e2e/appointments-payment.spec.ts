@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { dominicanDay } from "../src/shared/dates/dominican";
 import { awaitPayment, authorize, createVehicle, endpoint, freeSlot, futureSlot, idem, startPayment } from "./fixtures/fullstack";
-import { ids, limits } from "./fixtures/srs";
+import { actors, ids, limits } from "./fixtures/srs";
 
 test("PA-03 / PA-04 / PA-12 seleccionar horario no retiene; pago crea retención idempotente", async ({ request }) => {
   const citizen = await authorize(request, "citizen");

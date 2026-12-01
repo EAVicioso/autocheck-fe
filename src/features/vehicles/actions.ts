@@ -26,7 +26,7 @@ export async function saveVehicle(edit: Edit | null, booking: boolean, input: un
     }
     revalidatePath("/ciudadano/vehiculos");
     if (booking && !edit) redirect(searchHref("/ciudadano/citas/nueva", { vehiculo: result.body.id }));
-    redirect("/ciudadano/vehiculos");
+    redirect("/ciudadano/vehiculos/" + result.body.id);
   } catch (error) {
     if (!(error instanceof RequestFailure)) throw error;
     return rejected(503, null);

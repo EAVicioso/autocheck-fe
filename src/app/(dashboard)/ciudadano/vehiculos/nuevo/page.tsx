@@ -1,8 +1,10 @@
 import { PortalPage } from "@/components/ui/layout";
-import { VehicleScreen } from "@/features/citizen/screens";
+import { VehicleEditor } from "@/features/vehicles/pages";
 
-export default function Page() {
-  return <PortalPage><Content /></PortalPage>;
+export default function Page(props: PageProps<"/ciudadano/vehiculos/nuevo">) {
+  return <PortalPage><Content {...props} /></PortalPage>;
 }
 
-function Content() { return <VehicleScreen />; }
+async function Content({ searchParams }: PageProps<"/ciudadano/vehiculos/nuevo">) {
+  return <VehicleEditor booking={(await searchParams).reserva === "1"} />;
+}

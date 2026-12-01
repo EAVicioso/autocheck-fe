@@ -5,7 +5,7 @@ import { endpoint, loginPage } from "./fixtures/fullstack";
 
 test.use({ actionTimeout: 15000 });
 
-test("solicita recuperación en la API y presenta el rechazo de un enlace inválido", async ({ page, request }) => {
+test("rechaza un enlace inválido y canjea una recuperación válida una sola vez", async ({ page, request }) => {
   const correo = "reset-" + randomUUID() + "@example.test";
   const contrasena = actors.citizen.contrasena;
   const signup = await request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Cuenta para recuperación" } });
@@ -21,6 +21,17 @@ test("solicita recuperación en la API y presenta el rechazo de un enlace invál
   await expect(page.getByRole("alert").filter({ hasText: /recuperación no es válido/ })).toBeVisible();
   const login = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena } });
   expect(login.status()).toBe(200);
+
+  const token = "e2e-reset:" + correo;
+  await page.goto("/restablecimiento?" + new URLSearchParams({ TokenHash: token }));
+  await page.getByLabel("Nueva contraseña").filter({ visible: true }).fill(nueva);
+  await page.getByRole("button", { name: "Restablecer contraseña" }).click();
+  await expect(page.getByText("Contraseña restablecida. Inicia sesión de nuevo.")).toBeVisible();
+  expect((await request.post(endpoint("/api/auth/restablecimiento"), {
+    data: { token, nuevaContrasena: contrasena },
+  })).status()).toBe(401);
+  const updatedLogin = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena: nueva } });
+  expect(updatedLogin.status()).toBe(200);
 });
 
 test("el portal guarda un perfil ciudadano y mantiene navegación accesible en móvil", async ({ page, request }, info) => {
@@ -49,7 +60,7 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   await page.getByLabel("Celular").fill("8095550100");
   await page.getByRole("button", { name: "Guardar perfil" }).click();
   await expect(page.getByText("Perfil actualizado.", { exact: true })).toBeVisible();
-  await page.reload();
+  await page.getByRole("link", { name: "Volver al perfil" }).click();
   await expect(page.getByText("8095550100", { exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "Mis certificados" }).click();
   await expect(page.getByRole("heading", { name: "Mis certificados" })).toBeVisible();

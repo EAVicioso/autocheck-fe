@@ -1,6 +1,6 @@
 # Inventario y verificación del frontend de AutoCheck
 
-El portal usa las rutas disponibles en el checkout vecino de `autocheck-api`. Se contrastaron el OpenAPI de la API local, `API_CONTRACT.md`, el traspaso de dominio y los casos PA de `e2e/fixtures/srs.ts`. El proyecto de Stitch contiene diseños Hi‑Fi, variantes móviles y un documento de arquitectura de información. Se revisaron el HTML de las vistas y las capturas representativas de los paneles. No se encontró un enlace de Figma ni un conector de Figma. El PDF aprobado del SRS no estaba en los repositorios examinados.
+El portal usa las rutas disponibles en el checkout vecino de `autocheck-api`. Se contrastaron el OpenAPI de la API local, `API_CONTRACT.md`, el traspaso de dominio y los casos PA de `e2e/fixtures/srs.ts`. El proyecto de Stitch contiene diseños Hi‑Fi, variantes móviles y un documento de arquitectura de información. Se revisaron el HTML de las vistas y las capturas representativas de los paneles. No se encontró un enlace de Figma ni un conector de Figma. Las referencias aprobadas están en [SRS](autocheck-srs-aprobado.pdf) y [Arquitectura](arquitectura-autocheck.pdf).
 
 | Pantalla / caso | Ruta y entrada | Diseño observado | Acciones y operación de la API | Evidencia de prueba |
 | --- | --- | --- | --- | --- |
@@ -8,7 +8,7 @@ El portal usa las rutas disponibles en el checkout vecino de `autocheck-api`. Se
 | Login · CU-02 | `/login` desde inicio | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=ab424e8a921d4732b7f50dd8a41661e2) | POST auth/login, GET usuarios/me, sesión por rol. | E2E real, escritorio y WebKit móvil |
 | Registro · CU-01 | `/registro` desde inicio | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=654f5d06e389466d8ef3f703fd68efc2), [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=2824e329f9d34843bbc4bdbc8d5961db), [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=094ba93dac514dc7b469519b53846ef3) | POST auth/registro. Estado de alta y siguiente paso según la API. | E2E real |
 | Recuperación · RS-09/11 | `/recuperacion` desde login o perfil | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=f8bdc38c7f454d3ea8f4802df81b09df) | POST auth/recuperacion. | La API local aceptó la solicitud. Entrega real por correo pendiente |
-| Restablecimiento · RS-09 | `/restablecimiento` desde enlace de correo | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=4d33d65df25544e2bce9700d57db3191) | POST auth/restablecimiento con código de uso único. | Error visible verificado con API real. El canje de TokenHash está bloqueado en el checkout local |
+| Restablecimiento · RS-09 | `/restablecimiento` desde enlace de correo | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=4d33d65df25544e2bce9700d57db3191) | POST auth/restablecimiento con código de uso único. | E2E con API .NET y proveedor de prueba para rechazo, canje y rechazo de reutilización |
 | Sesión expirada | `/sesion-expirada` desde guard o reloj local | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=50341d1c91ab43dc9df8122aff50cc32) | Renovación y expiración con autoridad del servidor. | Unitarias de sesión y cobertura E2E de login, expiración por inactividad no repetida en full-stack |
 | Acceso restringido | Página no disponible desde guard de rol o permiso | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=498a6f468a7044ce8cc310cd91f48125) | Denegación sin revelar si el recurso existe. | E2E real de accesos entre roles |
 | Panel ciudadano | `/ciudadano` tras login | [Stitch](https://stitch.google.com/projects/11913831292782401288?node-id=e431bb3b0b464651b56f9e04e7dac8de) | GET usuarios/me, vehículos y citas. Entradas a citas, historial y perfil. | E2E real y captura de escritorio |
@@ -41,14 +41,14 @@ El portal usa las rutas disponibles en el checkout vecino de `autocheck-api`. Se
 
 - El OpenAPI local no publica archivado de usuarios o vehículos, catálogos RBAC, detalle de auditoría ni la lista directa de certificados del contrato más reciente. Se usan las lecturas y cambios de acceso disponibles. En certificados se ofrece el acceso por inspección aprobada.
 - La búsqueda administrativa por matrícula o VIN necesita una operación de búsqueda en alcance. El listado de vehículos publicado es del titular, y la búsqueda de backoffice usa referencia de vehículo o cita.
-- El checkout local pasa el token de restablecimiento directamente como Bearer a `GET /auth/v1/user`. El contrato aprobado pide canjear `TokenHash` antes de esa llamada. El intento desde el navegador recibió `RECUPERACION_INVALIDA` y el formulario conservó su manejo de error.
+- La API fijada en CI canjea `TokenHash` con el proveedor de identidad. La prueba cubre el canje y el rechazo al reutilizarlo con el proveedor de Compose. Queda pendiente validar la entrega de correo y el canje con Supabase en el entorno desplegado.
 - Las vistas de Stitch incluyen identidad documental, foto de perfil, cambio de contraseña con contraseña actual, tarjeta y billeteras, recibos, QR de cita, exportación, inventario y métricas de ingresos. Esos controles requieren operaciones y decisiones adicionales. El flujo de contraseña usa el restablecimiento por correo y el pago usa los escenarios sandbox aprobados.
-- El QR embebido en el PDF apunta al JSON de la API, según la limitación documentada en el contrato. La pantalla de verificación puede abrirse desde el certificado o al pegar el enlace del QR. Un teléfono no alcanza la dirección loopback del entorno local.
+- El Compose configura el destino web del QR con `Certificates__FrontendBaseUrl`. El contrato admite el JSON como respaldo cuando falta esa variable. La verificación física requiere una URL alcanzable desde el teléfono.
 - Compose ejecuta la API .NET y PostgreSQL reales, con proveedores de identidad, correo, asistencia y firma de pruebas. La disponibilidad usa REST y puede recibir invalidaciones de Supabase con configuración Realtime. La entrega de correo externa, Realtime desplegado y un proveedor de pagos real quedan fuera de esta verificación.
 
 ## Prueba manual local
 
-Abre [AutoCheck](http://127.0.0.1:3400/). Las cuentas de los tres roles y sus credenciales de prueba están en `e2e/fixtures/srs.ts`.
+Abre [AutoCheck](https://127.0.0.1:3400/). Las cuentas de los tres roles y sus credenciales de prueba están en `e2e/fixtures/srs.ts`.
 
 1. Como ciudadano, registra o elige un vehículo y abre **Agendar inspección**. Elige **Centro E2E**, un horario libre y el escenario **Aprobar pago**. Guarda la referencia de la cita.
 2. Como administrador, abre **Asignar citas**, busca esa referencia y asigna el inspector de prueba. El mismo panel ofrece centros y rampas, usuarios y roles, reportes, alertas y auditoría.
@@ -56,7 +56,7 @@ Abre [AutoCheck](http://127.0.0.1:3400/). Las cuentas de los tres roles y sus cr
 4. Como ciudadano, abre **Historial de inspecciones**, busca la matrícula, entra al resultado aprobado, emite el certificado y descarga el PDF.
 5. Abre **Verificación pública** desde el certificado y repite con una sesión privada. También puedes pegar el enlace del QR en `/verificar`. La página muestra el estado del certificado y los campos permitidos por el contrato.
 
-El contenedor E2E sirve el build optimizado. La configuración de cookies para HTTP está limitada al origen loopback del Compose local.
+El contenedor E2E sirve el build optimizado detrás del proxy HTTPS de Compose, con cookies seguras.
 
 Para repetir Playwright con la API local, establece `AUTOCHECK_E2E_FULLSTACK=1` en PowerShell. Si ejecutas la cobertura completa, deja un minuto entre grupos para respetar las 30 solicitudes de autenticación por minuto del checkout local.
 

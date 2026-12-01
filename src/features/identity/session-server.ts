@@ -8,10 +8,7 @@ import { autoCheckApi } from "@/shared/api/server";
 import { deduplicateRotation } from "./rotation";
 import { viewProfile } from "./profile";
 
-// WebKit requires HTTPS for Secure cookies, including on the E2E loopback origin.
-const localE2e = process.env.AUTOCHECK_E2E_LOOPBACK === "1"
-  && process.env.AUTOCHECK_APP_ORIGIN === "http://127.0.0.1:3400";
-const secureCookies = process.env.NODE_ENV === "production" && !localE2e;
+const secureCookies = process.env.NODE_ENV === "production";
 const cookieNames = secureCookies
   ? { access: "__Host-autocheck-access", refresh: "__Host-autocheck-refresh" }
   : { access: "autocheck-access", refresh: "autocheck-refresh" };

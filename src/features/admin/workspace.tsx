@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
-import { ActionLink, Button, Checkbox, Input, Select } from "@/components/ui/controls";
+import { ActionLink, Button, Checkbox, Input, LabeledControl, Select } from "@/components/ui/controls";
 import { AlertBanner, EmptyState } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
 import { Pager, RecordTable } from "@/components/ui/records";
@@ -9,8 +9,9 @@ import { portalError, portalRequest } from "@/features/inspections/backend";
 import { dominicanDateTime } from "@/shared/dates/dominican";
 import { pageIndex, pageSize, uuid } from "@/shared/forms/portal-input";
 import type { Centro, Permiso, Rol, Usuario } from "@/shared/api/contract.generated";
+import { AdminForm } from "./forms";
 import { adminAccess } from "./access";
-import { assignInspector, createInspectionRule, updateAccess } from "./actions";
+import { assignInspector, saveRule, updateAccess } from "./actions";
 
 type Search = Record<string, string | string[] | undefined>;
 const roles: Rol[] = ["Ciudadano", "Inspector", "Administrador"];
@@ -67,6 +68,7 @@ export async function Users({ search }: { search: Search }) {
           <summary className="cursor-pointer"><span className="font-semibold">{user.nombre}</span> · {user.rol} · {user.activo ? "Activa" : "Inactiva"}</summary>
           <div className="space-y-3 pt-3">
             <p className="text-sm text-muted">{user.correo}</p>
+            <Link className="underline" href={"/admin/usuarios/" + user.id}>Ver acceso detallado</Link>
             {user.id === admin.id ? <p>Otro administrador puede gestionar tu acceso.</p> : <UserEditor user={user}
               centers={centers?.ok ? centers.body.items : []} scope={admin.centroId}
               permissions={permissionCatalog?.ok ? permissionCatalog.body.items.map(item => item.codigo) : fixedPermissions}
@@ -123,12 +125,12 @@ export async function InspectionRules({ search }: { search: Search }) {
     {search.guardado === "1" && <AlertBanner>Regla guardada.</AlertBanner>}
     <Card className="space-y-4">
       <h2 className="text-lg font-semibold">Crear nueva versión</h2>
-      <ActionForm action={createInspectionRule} submit="Crear versión">
+      <AdminForm action={saveRule} label="Crear versión">
         <div className="grid gap-4 sm:grid-cols-2">
           <label><span>Límite de defectos leves (M)</span><Input name="m" type="number" min={0} max={2147483647} required /></label>
           <label><span>Vigencia (Santo Domingo)</span><Input name="vigencia" type="datetime-local" required /></label>
         </div>
-      </ActionForm>
+      </AdminForm>
     </Card>
     {result?.ok ? <>
       <RecordTable title="Versiones de reglas" columns={["Versión", "Límite de leves", "Vigencia"]} rows={result.body.items.map(rule => ({
@@ -150,10 +152,10 @@ export async function VehicleLookup({ search, role }: { search: Search; role: "A
   return <>
     <PageHeader title="Buscar vehículo" description="Consulta vehículos vinculados a citas dentro de tu alcance." />
     <Card><form action={role === "Administrador" ? "/admin/vehiculos" : "/inspector/vehiculos"} className="flex flex-wrap items-end gap-4">
-      <label><span>Buscar por</span><Select name="tipo" defaultValue={byAppointment ? "cita" : "vehiculo"}>
+      <LabeledControl label="Buscar por"><Select name="tipo" defaultValue={byAppointment ? "cita" : "vehiculo"}>
         <option value="vehiculo">ID de vehículo</option><option value="cita">Referencia de cita</option>
-      </Select></label>
-      <label className="min-w-0 grow"><span>Identificador</span><Input name="referencia" defaultValue={ref.success ? ref.data : ""} maxLength={36} required /></label>
+      </Select></LabeledControl>
+      <LabeledControl label="Identificador"><Input name="referencia" defaultValue={ref.success ? ref.data : ""} maxLength={36} required /></LabeledControl>
       <Button type="submit">Buscar vehículo</Button>
     </form></Card>
     {search.referencia && !ref.success && <AlertBanner variant="error">Introduce un identificador UUID válido.</AlertBanner>}

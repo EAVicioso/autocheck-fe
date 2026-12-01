@@ -56,10 +56,16 @@ export function clockLabel(minutes: number) {
 export function scheduleForm(data: FormData): Horario[] | null {
   const schedule: Horario[] = [];
   for (let dia = 0; dia < weekdays.length; dia++) {
-    if (!data.has("dia-" + dia)) continue;
-    const aperturaMinutos = minutes(data.get("apertura-" + dia));
-    const cierreMinutos = minutes(data.get("cierre-" + dia));
-    if (!(aperturaMinutos < cierreMinutos)) return null;
+    const opening = data.get("abre-" + dia);
+    const closing = data.get("cierra-" + dia);
+    const legacy = closing !== null && opening !== null;
+    if (legacy ? opening === "" && closing === "" : !data.has("dia-" + dia)) continue;
+    const parseMinute = (value: FormDataEntryValue | null) =>
+      typeof value === "string" && /^\d{1,4}$/.test(value) ? Number(value) : NaN;
+    const aperturaMinutos = legacy ? parseMinute(opening) : minutes(data.get("apertura-" + dia));
+    const cierreMinutos = legacy ? parseMinute(closing) : minutes(data.get("cierre-" + dia));
+    if (!(aperturaMinutos >= 0 && cierreMinutos <= 1440 && aperturaMinutos < cierreMinutos)
+      || aperturaMinutos % 30 !== 0 || cierreMinutos % 30 !== 0) return null;
     schedule.push({ dia, aperturaMinutos, cierreMinutos });
   }
   return schedule;

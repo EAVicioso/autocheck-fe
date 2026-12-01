@@ -32,7 +32,4 @@ const config = defineConfig({
   ],
 });
 
-const tablet = config.projects?.find(({ name }) => name === "inspector-tablet-touch");
-if (tablet) tablet.testMatch = ["**/auth-rbac.spec.ts", "**/inspection-certificate.spec.ts"];
-
 export default config;

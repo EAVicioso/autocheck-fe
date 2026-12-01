@@ -10,6 +10,7 @@ x-api: &api
     Supabase__SecretKey: e2e-only
     Gemini__ApiKey: e2e-only
     MongoDb__ConnectionString: mongodb://127.0.0.1:27017
+    Certificates__FrontendBaseUrl: https://127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}
     Certificates__PublicBaseUrl: http://127.0.0.1:${AUTOCHECK_E2E_BACKEND_PORT:-3401}
     Certificates__PfxPath: /e2e/tls/certificate.pfx
     Certificates__PfxPassword: e2e-only
@@ -122,10 +123,7 @@ services:
       dockerfile: Dockerfile.e2e
     environment:
       AUTOCHECK_API_URL: http://postgres:8080
-      AUTOCHECK_APP_ORIGIN: http://127.0.0.1:3400
-      AUTOCHECK_E2E_LOOPBACK: "1"
-    ports:
-      - "127.0.0.1:3400:3400"
+      AUTOCHECK_APP_ORIGIN: https://127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}
     depends_on:
       api:
         condition: service_started
