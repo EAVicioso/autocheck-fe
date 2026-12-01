@@ -46,6 +46,12 @@ El portal usa las rutas disponibles en el checkout vecino de `autocheck-api`. Se
 - El Compose configura el destino web del QR con `Certificates__FrontendBaseUrl`. El contrato admite el JSON como respaldo cuando falta esa variable. La verificación física requiere una URL alcanzable desde el teléfono.
 - Compose ejecuta la API .NET y PostgreSQL reales, con proveedores de identidad, correo, asistencia y firma de pruebas. La disponibilidad usa REST y puede recibir invalidaciones de Supabase con configuración Realtime. La entrega de correo externa, Realtime desplegado y un proveedor de pagos real quedan fuera de esta verificación.
 
+## Verificación adicional
+
+- RS-08 se ejecutó con el harness del backend fijado en CI, 10.000 inspecciones sintéticas y 100 clientes calibrados en loopback. El historial obtuvo p95 de 243 ms y 0 % de fallos durante la fase sostenida. Las 20 emisiones PDF finalizaron sin fallos, con un máximo de 1,061 s. Estos resultados corresponden al entorno aislado de desarrollo.
+- Se verificó la firma CMS del PDF emitido con el certificado de prueba, se rechazó el PDF alterado y se decodificó el QR hasta la vista pública sin sesión. El caso PA-06c conservó el identificador tras un fallo inducido de emisión.
+- Se comprobó por teclado el salto al contenido principal. El análisis automatizado con axe-core en diez rutas públicas y protegidas no detectó infracciones de las reglas WCAG A/AA evaluadas. Siguen pendientes el recorrido manual completo y la prueba de QR en un teléfono contra el entorno desplegado.
+
 ## Prueba manual local
 
 Abre [AutoCheck](https://127.0.0.1:3400/). Las cuentas de los tres roles y sus credenciales de prueba están en `e2e/fixtures/srs.ts`.

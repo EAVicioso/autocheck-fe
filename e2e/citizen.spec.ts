@@ -191,7 +191,7 @@ test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ 
   await expect(page.getByRole("main").getByRole("alert")
     .filter({ hasText: "La inspección indicada no está disponible para reinspección." })).toBeVisible();
   await page.goto(link);
-  await expect(page.getByText("Reinspección vinculada al resultado previo.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Reinspección vinculada al resultado previo.", { exact: true }).filter({ visible: true })).toBeVisible();
   const centers = page.getByRole("link", { name: "Seleccionar centro" });
   await expect(centers.first()).toHaveAttribute("href", new RegExp("vehiculo=" + vehicle.id));
   await expect(page.getByRole("heading", { name: "Selecciona el vehículo" })).toHaveCount(0);
