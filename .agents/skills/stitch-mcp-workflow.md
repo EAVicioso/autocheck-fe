@@ -1,6 +1,6 @@
 # Protocolo Google Stitch MCP
 
-Proyecto [AutoCheck UI Project](https://stitch.withgoogle.com/projects/11913831292782401288), recurso `projects/11913831292782401288`. Antes de cambiar cada pantalla o componente, llama a `get_project`, `list_screens` y `get_screen` según corresponda. Lee el HTML con `download_file` y revisa las capturas, activos, jerarquía, estados, puntos de quiebre y variantes aplicables. Registra el ID de pantalla, archivo y fecha de consulta. El archivo es evidencia observada, sin garantía de numeración de revisiones por pantalla.
+Proyecto [AutoCheck UI Project](https://stitch.google.com/projects/11913831292782401288?pli=1), recurso `projects/11913831292782401288`. Antes de cambiar cada pantalla o componente, llama a `get_project`, `list_screens` y `get_screen` según corresponda. Lee el HTML con `download_file` y revisa las capturas, activos, jerarquía, estados, puntos de quiebre y variantes aplicables. Registra el ID de pantalla, archivo y fecha de consulta. El archivo es evidencia observada, sin garantía de numeración de revisiones por pantalla.
 
 ## Consolidación
 
@@ -69,3 +69,35 @@ Usa `projects/11913831292782401288/screens/{id}` para recuperar un recurso. Dime
 | Untitled Prototype | `979abe6a22f64329b9c37f627760fcda` | MOBILE 390 × 884 | — | Metadatos |
 | Untitled Prototype | `35b22de5539743e5bc08b5b07fd2b7b6` | MOBILE 390 × 884 | 9194aeff38904411a76791d43e0933ef | Metadatos |
 | 05 Citizen: Dashboard (Hi-Fi) | `e431bb3b0b464651b56f9e04e7dac8de` | DESKTOP 2560 × 2238 | 7214092633840263831 | HTML revisado |
+
+
+## Sección C · 26 de noviembre de 2026
+
+| Uso | Pantalla Stitch | HTML | Aplicación |
+| --- | --- | --- | --- |
+| Login, expiración y acceso | `ab424e8a921d4732b7f50dd8a41661e2`, `50341d1c91ab43dc9df8122aff50cc32`, `498a6f468a7044ce8cc310cd91f48125` | `4143551413628215723`, `3368505496701419163`, `4657283958793835909` | Se conserva el formulario y se anuncia el bloqueo indicado por el servidor. |
+| Reportes | `dd1dba05e503435da645d879513badd2` | `7421688765282220352` | Tarjetas de totales, filtros dominicanos y tabla de alertas con énfasis preventivo. |
+| Centros y rampas | `a05fcb04e79f4aa689e646997c4983fc`, `1f01aedae23b49c7833065031ce720da`, `51034cd73cc0419a8244870dbda4fa74` | `2607118061808898665`, `3251291070081069420`, `14036324164572257784` | Lista paginada, alta con campos del contrato, detalle con capacidad, rampas y horarios. Usuarios, M y auditoría reutilizan la composición de lista y formulario del portal. |
+| Asistencia | `f91a33dcfd944be0b48765a73ce630c6` | `110405999866409562` | Encabezado de soporte, control de consulta y mensaje accesible con reintento explícito. |
+
+Se consultaron los ocho HTML vía MCP y las capturas de reportes, lista de centros y asistencia. La interfaz usa etiquetas en español, foco visible, mensajes de estado con texto y controles táctiles. Los recursos de diseño se conservaron en Stitch.
+
+El 28 de noviembre de 2026 se volvieron a consultar el tablero nacional (`dd1dba05e503435da645d879513badd2`, HTML `7421688765282220352`), el tablero de centro (`452cdaa8bf5c44028afc1ac45d682c1c`, HTML `14566090539212972075`), el alta de centro (`1f01aedae23b49c7833065031ce720da`, HTML `3251291070081069420`) y su detalle (`51034cd73cc0419a8244870dbda4fa74`, HTML `14036324164572257784`). Los formularios administrativos muestran el guardado en curso y el resultado del servidor. El tablero aplica el centro del perfil cuando está asignado y muestra el porcentaje de cada alerta junto al conteo.
+
+## Bloque A · Portal, perfil y vehículos · 28 de noviembre de 2026
+
+| Uso | Pantalla Stitch | HTML | Adaptación |
+| --- | --- | --- | --- |
+| Portal ciudadano | e431bb3b0b464651b56f9e04e7dac8de | 7214092633840263831 | Acciones de acceso al perfil y los vehículos. |
+| Perfil | 4d595f09692d49898db0ad2a60aab4f2, 86bfda3ab90c4321bd8c615afdd00a25 | 2213695939059046795, 3709125697231449645 | Formulario con nombre y celular y correo de solo lectura. |
+| Vehículos | 6b402c2cf9e441a7ae8f7c76e9c12e86 | 1213177697283472879 | Se reutiliza la composición de datos del vehículo para el titular y los campos del contrato. |
+
+
+## Bloque A · Citas y pago simulado · 28 de noviembre de 2026
+
+| Uso | Pantalla Stitch | HTML | Adaptación |
+| --- | --- | --- | --- |
+| Selección de centro y fecha/hora | de18e30f903c44e9853b02de2e0107b3, 3f1eb7ee825143188b7bc54ba37fe0e9 | 4194160499087432692, 2095477413974664250 | Selecciones en orden y estados por bloque y rampa con hora dominicana. |
+| Revisión de reserva y pago | a8b1249ea74d4fbdb2ce36b7bacda76e, 42f39b7b153d4e439a1d2f5aea3a4703, 4e7a8f18818840eb8f4012ea8e47a39d | 10817480875595032513, 2117450344104847041, 5479125859451345590 | Resumen, retención y resultado del servidor. El entorno académico simula el pago sin solicitar datos de tarjeta. |
+| Mis citas y detalle | 3896f5b48d104d86a10853401c452ceb, 6e4d1551936d493c9eb3e4fe4fdf90b6 | 17224780653925074299, 13629175924000037703 | Listado filtrable y ficha con las acciones disponibles según el estado de la cita. |
+

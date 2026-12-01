@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from "react-hook-form";
@@ -9,6 +9,7 @@ import { Button, Input } from "@/components/ui/controls";
 import { Stepper } from "@/components/ui/stepper";
 import { FormField } from "@/components/ui/form-field";
 import { AlertBanner } from "@/components/ui/feedback";
+import { useHydrated } from "@/core/use-hydrated";
 import { formErrorPath } from "@/shared/forms/problem-path";
 import { sessionAction, SessionActionError } from "./bff-client";
 import { roleHome } from "./profile";
@@ -39,7 +40,7 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
   });
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
-  const ready = useSyncExternalStore(subscribeHydration, isHydrated, beforeHydration);
+  const ready = useHydrated();
 
   const onSubmit = handleSubmit(async (values) => {
     setMessage("");

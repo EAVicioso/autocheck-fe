@@ -4,7 +4,7 @@ import type { Bloque, Pago, Session, Vehiculo } from "../../src/shared/api/contr
 import { dominicanDay } from "../../src/shared/dates/dominican";
 import { actors, ids } from "./srs";
 
-const upstream = "http://127.0.0.1:3401";
+const upstream = "http://127.0.0.1:" + (process.env.AUTOCHECK_E2E_BACKEND_PORT ?? "3401");
 type Actor = keyof typeof actors;
 const fixtureSessions = new Map<Actor, Session>();
 

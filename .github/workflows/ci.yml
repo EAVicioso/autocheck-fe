@@ -26,10 +26,34 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
 
+  e2e-section-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-section-c
+          path: playwright-report/
+          if-no-files-found: ignore
+
   e2e-fullstack:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Cada proyecto usa su propia API y cuota de autenticación por IP.
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, mobile-webkit, inspector-tablet-touch]
     env:
       AUTOCHECK_E2E_FULLSTACK: "1"
     steps:
@@ -51,8 +75,8 @@ jobs:
         run: |
           docker compose -f docker-compose.e2e.yml up --build -d
           curl --fail --retry 60 --retry-all-errors --retry-delay 2 http://127.0.0.1:3401/health/ready
-          curl --fail --retry 60 --retry-all-errors --retry-delay 2 http://127.0.0.1:3400/
-      - run: npx playwright test
+          curl --insecure --fail --retry 60 --retry-all-errors --retry-delay 2 https://127.0.0.1:3400/
+      - run: npx playwright test --project=${{ matrix.project }}
       - name: Collect Compose diagnostics
         if: failure()
         run: |
@@ -62,12 +86,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: compose-diagnostics
+          name: compose-diagnostics-${{ matrix.project }}
           path: ci-diagnostics/
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           if-no-files-found: ignore
       - name: Remove ephemeral stack

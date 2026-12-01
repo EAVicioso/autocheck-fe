@@ -10,7 +10,7 @@ x-api: &api
     Supabase__SecretKey: e2e-only
     Gemini__ApiKey: e2e-only
     MongoDb__ConnectionString: mongodb://127.0.0.1:27017
-    Certificates__PublicBaseUrl: http://127.0.0.1:3401
+    Certificates__PublicBaseUrl: http://127.0.0.1:${AUTOCHECK_E2E_BACKEND_PORT:-3401}
     Certificates__PfxPath: /e2e/tls/certificate.pfx
     Certificates__PfxPassword: e2e-only
     Smtp__Host: providers
@@ -32,7 +32,7 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     ports:
-      - "127.0.0.1:3401:8080"
+      - "127.0.0.1:${AUTOCHECK_E2E_BACKEND_PORT:-3401}:8080"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d autocheck"]
       interval: 2s
@@ -48,7 +48,7 @@ services:
         if [ -s /tls/key.pem ] && [ -s /tls/certificate.pfx ] &&
         openssl x509 -in /tls/cert.pem -noout -checkend 0; then exit 0; fi;
         openssl req -x509 -newkey rsa:2048 -nodes -days 2
-        -subj /CN=providers -addext subjectAltName=DNS:providers,DNS:generativelanguage.googleapis.com
+        -subj /CN=providers -addext subjectAltName=DNS:providers,DNS:generativelanguage.googleapis.com,IP:127.0.0.1
         -keyout /tls/key.pem -out /tls/cert.pem &&
         openssl pkcs12 -export -inkey /tls/key.pem -in /tls/cert.pem
         -out /tls/certificate.pfx -passout pass:e2e-only &&
@@ -59,6 +59,8 @@ services:
   providers:
     image: node:26.13.0-bookworm
     command: ["node", "/fixtures/providers.mjs"]
+    ports:
+      - "127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}:3400"
     volumes:
       - tls:/tls:ro
       - ./e2e/fixtures:/fixtures:ro

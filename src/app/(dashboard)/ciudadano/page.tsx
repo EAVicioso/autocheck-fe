@@ -8,3 +8,4 @@ export default function Page() {
 function Content() {
   return <CitizenDashboard />;
 }
+

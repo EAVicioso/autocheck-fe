@@ -5,6 +5,17 @@ import { authorize, endpoint, loginPage } from "./fixtures/fullstack";
 
 type NextTestWindow = Window & { next?: { router?: { push(path: string): void } } };
 
+test("IU-01 permite volver al listado desde el alta habitual de vehículo", async ({ page }, info) => {
+  test.skip(info.project.name === "inspector-tablet-touch", "Entrada del portal ciudadano.");
+  await loginPage(page, "citizen");
+  await expect(page).toHaveURL("/ciudadano");
+  await page.goto("/ciudadano/vehiculos/nuevo");
+  await expect(page.getByRole("heading", { name: "Registrar vehículo" })).toBeVisible();
+  await page.getByRole("link", { name: "Volver" }).click();
+  await expect(page).toHaveURL("/ciudadano/vehiculos");
+  await expect(page.getByRole("heading", { name: "Mis vehículos" })).toBeVisible();
+});
+
 test("PA-11 rechaza al ciudadano en entradas directas y navegaciones App Router", async ({ page }) => {
   await loginPage(page, "citizen");
   await expect(page).toHaveURL("/ciudadano");
@@ -46,7 +57,7 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
 
 test("RS-09 conserva los campos cerrados antes de hidratar el formulario", async ({ browser, baseURL }, info) => {
   test.skip(info.project.name !== "desktop-chromium", "La forma SSR se verifica una vez.");
-  const context = await browser.newContext({ javaScriptEnabled: false });
+  const context = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
   try {
     const page = await context.newPage();
     await page.goto(baseURL + "/registro");

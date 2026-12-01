@@ -166,3 +166,50 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   await page.goto("/verificar/90000000-0000-4000-8000-000000000001?hash=" + "a".repeat(64));
   await expect(main.getByText("Certificado no encontrado", { exact: true })).toBeVisible();
 });
+
+test("PA-05 / PA-06 / PA-10 muestra el rechazo y ofrece una reinspección vinculada", async ({ request, page }, info) => {
+  test.setTimeout(90_000);
+  const offset = info.project.name === "inspector-tablet-touch" ? 17 : 15;
+  const { inspection, vehicle, inspector } = await prepareInspection(request, offset);
+  const catalog = async (type: string, query?: Record<string, string>) => {
+    const resource = await request.get(endpoint("/api/catalogos/" + type), { headers: inspector, params: query });
+    expect(resource.ok()).toBeTruthy();
+    const body: Items<CatalogoItem> = await resource.json();
+    expect(body.items.length).toBeGreaterThan(0);
+    return body.items[0];
+  };
+  const category = await catalog("defectos-categorias-v1");
+  const subcategory = await catalog("defectos-subcategorias-v1", { padreId: category.id });
+  const path = endpoint("/api/inspecciones/" + inspection.id);
+  const record = await request.put(path + "/registro", {
+    headers: inspector, data: { versionEsperada: inspection.version, defectos: [{
+      categoria: category.nombre, subcategoria: subcategory.nombre, descripcion: "Defecto grave de prueba",
+      severidad: "Grave", cantidad: 1,
+    }] },
+  });
+  expect(record.status()).toBe(200);
+  const saved: Inspeccion = await record.json();
+  const close = await request.post(path + "/cierre", {
+    headers: idem(inspector), data: { versionEsperada: saved.version },
+  });
+  expect(close.status()).toBe(200);
+  expect(await close.json()).toMatchObject({
+    estado: "CERRADA", resultado: "Rechazado", g: 1, m: inspection.m, versionReglas: inspection.versionReglas,
+  });
+  const edit = await request.put(path + "/registro", {
+    headers: inspector, data: { versionEsperada: saved.version, defectos: [] },
+  });
+  expect(edit.status()).toBe(409);
+
+  await loginPage(page, "citizen");
+  await expect(page).toHaveURL(/\/ciudadano\/?$/);
+  await page.getByRole("link", { name: "Historial vehicular" }).click();
+  await page.getByRole("link", { name: vehicle.matricula }).click();
+  await page.getByRole("link", { name: "Rechazadas" }).click();
+  await page.getByRole("link", { name: "Ver detalle" }).click();
+  await expect(page.getByRole("heading", { name: "Rechazado", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Solicitar certificado" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Agendar reinspección" })).toHaveAttribute("href",
+    "/ciudadano/citas/nueva?inspeccionAnteriorId=" + inspection.id,
+  );
+});
