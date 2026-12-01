@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, CalendarDays, CarFront, ClipboardCheck, FileCheck2, MapPin, ShieldCheck } from "lucide-react";
 import { ActionLink } from "@/components/ui/controls";
-import { AcademicDisclaimerBanner, Card } from "@/components/ui/layout";
+import { AcademicDisclaimerBanner, Card, SkipToContent } from "@/components/ui/layout";
 
 const steps = [
   { label: "Crea tu cuenta", detail: "Registra tus datos de acceso y agrega tu vehículo.", icon: CarFront },
@@ -14,6 +14,7 @@ const steps = [
 export default function Home() {
   return (
     <>
+      <SkipToContent />
       <header className="border-b border-brand-tint">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3 text-primary">
@@ -28,7 +29,7 @@ export default function Home() {
           </nav>
         </div>
       </header>
-      <main id="contenido">
+      <main id="contenido" tabIndex={-1}>
         <section className="bg-brand-tint/35">
           <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 md:grid-cols-2 md:py-20">
             <div className="space-y-5">

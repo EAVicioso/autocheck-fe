@@ -31,6 +31,10 @@ async function setSessionClock(page: Page, accessToken: string, data: { inactive
 test("landing, alta, recuperación y restablecimiento ejecutan el esqueleto", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "AutoCheck" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Ir al contenido principal" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
   await expect(page.getByRole("button", { name: "Enviar consulta" })).toHaveCount(0);
   await page.getByRole("link", { name: "Registrarme" }).click();
   await page.getByLabel("Nombre").filter({ visible: true }).fill("Fixture");

@@ -14,11 +14,15 @@ export function AcademicDisclaimerBanner() {
   </p>;
 }
 
+export function SkipToContent() {
+  return <a href="#contenido" className="sr-only focus:not-sr-only">Ir al contenido principal</a>;
+}
+
 export function AppShell({ sidebar, topbar, children, academicNotice = true }: {
   sidebar?: ReactNode; topbar?: ReactNode; children: ReactNode; academicNotice?: boolean;
 }) {
   return <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-    <a href="#contenido" className="sr-only focus:not-sr-only">Ir al contenido principal</a>
+    <SkipToContent />
     {topbar}
     {academicNotice && <AcademicDisclaimerBanner />}
     <div className="flex flex-col gap-4 lg:flex-row">
