@@ -124,8 +124,15 @@ test("PA-05 / PA-06 / PA-07 / PA-10 cierra, consulta historial y emite QR/PDF de
   await expect(close).toBeDisabled();
   await page.getByRole("button", { name: "Guardar registro" }).click();
   await expect(page.getByRole("main").getByText("Registro guardado.", { exact: true }).filter({ visible: true })).toBeVisible();
-  await close.click();
-  await page.getByRole("button", { name: "Confirmar cierre" }).click();
+  await close.focus();
+  await page.keyboard.press("Enter");
+  const confirmation = page.getByRole("dialog", { name: "Confirmar resultado" });
+  await expect(confirmation.getByRole("button", { name: "Cerrar", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await confirmation.getByRole("button", { name: "Confirmar cierre" }).click();
   await expect(page.getByRole("heading", { name: "Decisión final: Aprobado", exact: true })).toBeVisible();
 
   await page.context().clearCookies();

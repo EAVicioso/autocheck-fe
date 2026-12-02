@@ -24,6 +24,8 @@ porque el proyecto no estuvo disponible desde este entorno.
 
 El 30 de noviembre se contrastaron los HTML de registro de inspección (`93d0019fe55045eaa9d20eaa729e9e95`), decisión final (`1aae16fe858a442681ce25f93d97d6ba`), resumen de pago (`42f39b7b153d4e439a1d2f5aea3a4703`) y perfil (`86bfda3ab90c4321bd8c615afdd00a25`). Las correcciones conservan la jerarquía de los pasos y las acciones de cada vista. Se contrastaron además las variantes de inicio (`9661d3e97f674ce59d0898085f1273e7` y `d82a8e2c78e4430fb97d81cbab0476ff`) al añadir el acceso por teclado al contenido principal.
 
+El 1 de diciembre se volvieron a consultar los HTML del registro de inspección (`93d0019fe55045eaa9d20eaa729e9e95`) y de la decisión final (`1aae16fe858a442681ce25f93d97d6ba`) para revisar el diálogo de cierre. Escape devuelve el foco al control que abrió el diálogo.
+
 ## Inventario
 
 Usa `projects/11913831292782401288/screens/{id}` para recuperar un recurso. Dimensiones de lienzo en píxeles.

@@ -91,7 +91,7 @@ export function InspectionEditor({ initial, categories, subcategories }: {
           mutate(() => saveDefects(inspection.id, inspection.version, input), "Registro guardado.");
         })(event);
       }}>
-        <fieldset className="space-y-4" disabled={pending || conflict || confirm}>
+        <fieldset className="space-y-4" disabled={pending || conflict}>
           {fields.length === 0 && <p>{inspection.defectos === null
             ? "Agrega los defectos observados o guarda el registro vacío para declarar cero defectos."
             : "El registro no contiene defectos."}</p>}
