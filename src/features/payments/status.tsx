@@ -11,6 +11,8 @@ import type { Cita, Pago } from "@/shared/api/contract.generated";
 import { CitizenRequestError, citizenRequest } from "./client";
 import { clearDraft } from "./draft";
 
+const titles = { APROBADO: "Pago aprobado", RECHAZADO: "Pago rechazado" } as const;
+
 const labels: Record<Pago["estado"], string> = {
   PENDIENTE: "Esperando el resultado del pago",
   APROBADO: "Pago aprobado",
@@ -111,6 +113,8 @@ export function PaymentStatus({ actor, initial }: { actor: string; initial: Pago
   const pending = payment.estado === "PENDIENTE";
   const amount = new Intl.NumberFormat("es-DO", { style: "currency", currency: payment.moneda }).format(payment.monto);
   return <Card className="max-w-xl space-y-4 p-5">
+    {(payment.estado === "APROBADO" || payment.estado === "RECHAZADO") &&
+      <h2 className="text-xl font-semibold">{titles[payment.estado]}</h2>}
     <AlertBanner variant="notice">{appointment
       ? appointment.estado === "CONFIRMADA" ? "Cita confirmada" : "El pago se aprobó. Consulta el estado actual de la cita."
       : pending && deadlinePassed ? "Esperando el estado final del pago" : labels[payment.estado]}</AlertBanner>

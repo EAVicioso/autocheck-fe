@@ -6,8 +6,8 @@ import { requireRole } from "@/features/identity/guards";
 import type { CatalogoItem, CatalogoTipo } from "@/shared/api/contract.generated";
 import { portalError, portalRequest } from "./backend";
 import { inspectionIdSchema } from "./defects";
-import { InspectionEditor } from "./editor";
 import { InspectionCounts } from "./summary";
+import { InspectionWorkspace } from "./workspace";
 
 async function loadCatalog(tipo: CatalogoTipo) {
   const items: CatalogoItem[] = [];
@@ -26,6 +26,7 @@ export async function InspectionDetail({ params }: Pick<PageProps<"/inspector/in
   const result = await portalRequest("GET /api/inspecciones/{id}", { params: { id } });
   if (!result?.ok) return <AlertBanner variant="error">{portalError(result)}</AlertBanner>;
   const inspection = result.body;
+  const vehicleResult = await portalRequest("GET /api/vehiculos/{id}", { params: { id: inspection.vehiculoId } });
   const header = <>
     <Link className="inline-flex min-h-11 items-center underline" href="/inspector">Volver a inspecciones</Link>
     <PageHeader title="Detalle de inspección" />
@@ -45,7 +46,7 @@ export async function InspectionDetail({ params }: Pick<PageProps<"/inspector/in
     <AlertBanner variant="error">No se pudo cargar el catálogo de defectos. Actualiza la página e inténtalo de nuevo.</AlertBanner>
   </>;
   return <>{header}
-    <InspectionEditor key={inspection.id + ":" + inspection.version} initial={inspection}
-      categories={categories.items} subcategories={subcategories.items} />
+    <InspectionWorkspace initial={inspection} categories={categories.items} subcategories={subcategories.items}
+      vehicle={vehicleResult?.ok ? vehicleResult.body : null} vehicleUnavailable={!vehicleResult?.ok} />
   </>;
 }

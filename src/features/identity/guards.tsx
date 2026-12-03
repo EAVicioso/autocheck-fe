@@ -2,17 +2,19 @@ import "server-only";
 import { Suspense, type ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 import type { Rol } from "@/shared/api/contract.generated";
-import { AppShell, PageHeader, RoleSidebar, Topbar } from "@/components/ui/layout";
+import { AppShell, PageHeader, Topbar } from "@/components/ui/layout";
 import { AlertBanner, LoadingSkeleton } from "@/components/ui/feedback";
-import { adminSections, hasAdminAccess } from "@/core/access";
-import { roleHome } from "./profile";
+import { PortalNav } from "./portal-nav";
 import { readServerProfile } from "./session-server";
 import { SessionControls } from "./session-controls";
 
 export async function requireRole(role: Rol) {
   const session = await readServerProfile();
   if (session.state === "renew") redirect("/login?renovar=1");
-  if (session.state === "anonymous") redirect("/login");
+  if (session.state === "anonymous") {
+    if ("result" in session && session.result?.kind === "application-session") redirect("/sesion-expirada");
+    redirect("/login");
+  }
   if (session.state === "denied") notFound();
   if (session.state === "active" && session.perfil.rol !== role) notFound();
   return session.state === "active" ? session.perfil : null;
@@ -21,11 +23,35 @@ export async function requireRole(role: Rol) {
 async function RoleLayout({ role, children }: { role: Rol; children: ReactNode }) {
   const profile = await requireRole(role);
   if (!profile) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
-  const items = [{ label: role, href: roleHome[role], current: role !== "Administrador" },
-    ...adminSections.filter(({ access }) => hasAdminAccess(profile, access))];
+  const items = role === "Ciudadano" ? [
+    { label: "Panel ciudadano", href: "/ciudadano" },
+    { label: "Mis vehículos", href: "/ciudadano/vehiculos" },
+    { label: "Mis citas", href: "/ciudadano/citas" },
+    { label: "Historial de inspecciones", href: "/ciudadano/historial" },
+    { label: "Mis certificados", href: "/ciudadano/certificados" },
+    { label: "Mi perfil", href: "/ciudadano/perfil" },
+    { label: "Soporte", href: "/ciudadano/soporte" },
+  ] : role === "Inspector" ? [
+    { label: "Mesa de inspección", href: "/inspector" },
+    { label: "Buscar vehículo", href: "/inspector/vehiculos" },
+  ] : [
+    { label: "Panel operativo", href: "/admin" },
+    ...profile.permisos.includes("centros.gestionar") ? [
+      { label: "Centros y rampas", href: "/admin/centros" },
+      { label: "Asignar citas", href: "/admin/citas" },
+    ] : [],
+    ...profile.permisos.includes("usuarios.gestionar") ? [{ label: "Usuarios y roles", href: "/admin/usuarios" }] : [],
+    { label: "Buscar vehículo", href: "/admin/vehiculos" },
+    ...profile.permisos.includes("auditoria.consultar") ? [
+      { label: "Reportes y alertas", href: "/admin/reportes" },
+      ...profile.centroId === null ? [{ label: "Auditoría", href: "/admin/auditoria" }] : [],
+    ] : [],
+    ...profile.permisos.includes("reglas.gestionar") && profile.centroId === null
+      ? [{ label: "Reglas de inspección", href: "/admin/reglas" }] : [],
+  ];
   return (
-    <AppShell sidebar={<RoleSidebar label="Portal" items={items} />}
-      topbar={<Topbar actions={<SessionControls role={role} />}>AutoCheck</Topbar>}>
+    <AppShell sidebar={<PortalNav items={items} />}
+      topbar={<Topbar actions={<SessionControls profile={profile} />}><span className="text-xl font-bold">AutoCheck</span> <span className="text-sm text-muted">ITV Dominicana</span></Topbar>}>
       {children}
     </AppShell>
   );

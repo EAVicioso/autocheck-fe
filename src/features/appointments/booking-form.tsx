@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, DatePicker, LabeledControl, RadioGroup, Select } from "@/components/ui/controls";
 import { AlertBanner, EmptyState, LoadingSkeleton } from "@/components/ui/feedback";
 import { Card } from "@/components/ui/layout";
 import { useAvailabilityUpdates } from "@/features/availability/use-availability-updates";
-import { CitizenRequestError, citizenRequest } from "@/features/payments/client";
-import { clearDraft, newDraft, readDraft, storeDraft, type PaymentDraft } from "@/features/payments/draft";
+import { citizenRequest } from "@/features/payments/client";
+import { newDraft } from "@/features/payments/draft";
+import { usePaymentDraft } from "@/features/payments/use-payment-draft";
 import { dominicanDateTime } from "@/shared/dates/dominican";
 import type { Bloque } from "@/shared/api/contract.generated";
 
@@ -23,63 +23,11 @@ export function BookingForm({ actor, vehicles, centers, initialVehicle, previous
   today: string;
   emptyVehicles: ReactNode;
 }) {
-  const router = useRouter();
   const [vehicle, setVehicle] = useState(vehicles.some(({ id }) => id === initialVehicle) ? initialVehicle ?? "" : "");
   const [center, setCenter] = useState("");
   const [date, setDate] = useState(today);
-  const [draft, setDraft] = useState<PaymentDraft>();
-  const [ready, setReady] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState("");
-  const running = useRef(false);
+  const { draft, ready, submitting, message, send } = usePaymentDraft(actor);
   const dateInRange = date.length === 10 && date >= today && date <= lastAvailabilityDate;
-
-  useEffect(() => {
-    const timer = setTimeout(() => { setDraft(readDraft(actor)); setReady(true); }, 0);
-    return () => clearTimeout(timer);
-  }, [actor]);
-
-  async function send(attempt: PaymentDraft) {
-    if (running.current) return;
-    running.current = true;
-    setSubmitting(true);
-    setMessage("");
-    try {
-      if (attempt.intentoId) {
-        await citizenRequest({ action: "payment", id: attempt.intentoId });
-        router.push("/ciudadano/pagos/" + attempt.intentoId);
-        return;
-      }
-      try {
-        storeDraft(actor, attempt);
-      } catch {
-        setMessage("No se pudo guardar la reserva en esta pestaña. Habilita el almacenamiento para iniciar el pago.");
-        return;
-      }
-      setDraft(attempt);
-      const result = await citizenRequest(attempt.command);
-      const next = { ...attempt, intentoId: result.intentoId };
-      setDraft(next);
-      // The original key remains recoverable if saving the returned ID fails.
-      try { storeDraft(actor, next); } catch { /* Navigate to the known attempt anyway. */ }
-      router.push("/ciudadano/pagos/" + result.intentoId);
-    } catch (error) {
-      if (error instanceof CitizenRequestError && error.status === 401) {
-        router.replace("/login?renovar=1");
-      } else if (error instanceof CitizenRequestError && [400, 403, 404, 409].includes(error.status)) {
-        clearDraft(actor, { key: attempt.command.key });
-        setDraft(undefined);
-        setMessage(attempt.intentoId ? "El intento ya no está disponible. Selecciona un horario."
-          : error.problem?.codigo === "BLOQUE_NO_DISPONIBLE" ? "Ese horario ya no está libre. Selecciona otro."
-          : "No se pudo iniciar el pago. Revisa la selección.");
-      } else {
-        setMessage("No se pudo confirmar el inicio. Reintenta el mismo envío.");
-      }
-    } finally {
-      running.current = false;
-      setSubmitting(false);
-    }
-  }
 
   if (!ready) return <LoadingSkeleton />;
   if (draft) return <Card className="space-y-3 p-5">

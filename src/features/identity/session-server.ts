@@ -8,7 +8,8 @@ import { autoCheckApi } from "@/shared/api/server";
 import { deduplicateRotation } from "./rotation";
 import { viewProfile } from "./profile";
 
-const cookieNames = process.env.NODE_ENV === "production"
+const secureCookies = process.env.NODE_ENV === "production";
+const cookieNames = secureCookies
   ? { access: "__Host-autocheck-access", refresh: "__Host-autocheck-refresh" }
   : { access: "autocheck-access", refresh: "autocheck-refresh" };
 
@@ -84,7 +85,7 @@ export function backendSession(source: CookieSource) {
 
   function commit(response: NextResponse) {
     if (change === undefined) return response;
-    const common = { path: "/", httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" };
+    const common = { path: "/", httpOnly: true, sameSite: "lax" as const, secure: secureCookies };
     // Keep the access cookie until rotation. The backend then distinguishes a
     // JWT challenge from definitive application-session expiry.
     response.cookies.set(cookieNames.access, change?.accessToken ?? "", change ? common : { ...common, maxAge: 0 });

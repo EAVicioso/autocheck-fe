@@ -1,7 +1,10 @@
+import { PortalPage } from "@/components/ui/layout";
 import { VehicleEditor } from "@/features/vehicles/pages";
-import type { SearchParams } from "@/core/search";
 
-export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  return <VehicleEditor booking={(await searchParams).reserva === "1"} />;
+export default function Page(props: PageProps<"/ciudadano/vehiculos/nuevo">) {
+  return <PortalPage><Content {...props} /></PortalPage>;
 }
 
+async function Content({ searchParams }: PageProps<"/ciudadano/vehiculos/nuevo">) {
+  return <VehicleEditor booking={(await searchParams).reserva === "1"} />;
+}

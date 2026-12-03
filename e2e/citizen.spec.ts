@@ -31,10 +31,10 @@ async function createVehicle(page: Page) {
 }
 
 async function selectSlot(page: Page, index = 0) {
-  await page.getByLabel("Centro").filter({ visible: true }).selectOption({ index: 1 });
-  await page.getByLabel("Fecha de la cita").filter({ visible: true }).fill(dominicanDay(futureSlot(3)));
-  await page.getByRole("radio", { name: /· Libre$/ }).nth(index).check();
-  await page.getByRole("button", { name: "Revisar reserva" }).click();
+  await page.getByRole("link", { name: "Seleccionar centro" }).first().click();
+  await page.getByLabel("Fecha (Santo Domingo)").fill(dominicanDay(futureSlot(3)));
+  await page.getByRole("button", { name: "Consultar horarios" }).click();
+  await page.getByRole("list", { name: "Horarios libres" }).getByRole("link").nth(index).click();
 }
 
 test.beforeEach(async ({ request }) => {
@@ -46,23 +46,22 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
   await page.getByRole("link", { name: "Mis vehículos" }).click();
   await page.getByRole("link", { name: "Registrar vehículo" }).click();
   const plate = await createVehicle(page);
-  await expect(page.getByRole("link", { name: "Editar " + plate })).toBeVisible();
-  await page.goto("/ciudadano/citas/nueva");
-  await page.getByLabel("Vehículo").filter({ visible: true }).selectOption({ label: plate });
+  await expect(page.getByRole("heading", { name: plate, exact: true })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Agendar inspección" }).click();
   await selectSlot(page, fullStack ? (info.project.name === "mobile-webkit" ? 12 : 10) : 0);
-  await page.getByRole("button", { name: "Iniciar pago simulado" }).click();
-  await expect(page.getByText("Cita confirmada", { exact: true })).toBeVisible({ timeout: 25000 });
+  await page.getByRole("button", { name: "Simular pago" }).click();
+  await expect(page.getByRole("main").getByText("Cita confirmada", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 25000 });
   await page.getByRole("link", { name: "Ver cita" }).click();
   await expect(page.getByRole("heading", { name: "Detalle de la cita" })).toBeVisible();
   const appointmentUrl = page.url();
-  await expect(page.getByText(plate, { exact: true })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: plate })).toBeVisible();
   await page.getByRole("button", { name: "Cancelar cita", exact: true }).click();
   await page.getByLabel("Motivo de cancelación").filter({ visible: true }).fill("Cambio de planes");
   await page.getByRole("button", { name: "Confirmar cancelación" }).click();
-  await expect(page.getByText("Cancelada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Cancelada", { exact: true }).filter({ visible: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Reservar otro horario" }).click();
-  await expect(page.getByRole("combobox", { name: "Vehículo" }).locator("option:checked")).toHaveText(plate);
+  await expect(page.getByRole("link", { name: "Seleccionar centro" }).first()).toBeVisible();
 
   if (fullStack && info.project.name === "desktop-chromium") {
     const other = await browser.newContext({ ignoreHTTPSErrors: true });
@@ -74,14 +73,14 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
       await visitor.getByLabel("Correo electrónico").filter({ visible: true }).fill(email);
       await visitor.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");
       await visitor.getByRole("button", { name: "Registrarme" }).click();
-      await expect(visitor.getByText("Cuenta activa. Ya puedes iniciar sesión.")).toBeVisible();
+      await expect(visitor.getByRole("main").getByText("Cuenta activa. Ya puedes iniciar sesión.").filter({ visible: true })).toBeVisible();
       await visitor.goto(new URL("/login", appointmentUrl).href);
       await visitor.getByLabel("Correo electrónico").filter({ visible: true }).fill(email);
       await visitor.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");
       await visitor.getByRole("button", { name: "Iniciar sesión" }).click();
       await expect(visitor.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
       await visitor.goto(appointmentUrl);
-      await expect(visitor.getByRole("heading", { name: "This page could not be found." })).toBeVisible();
+      await expect(visitor.getByRole("main").getByRole("alert")).toHaveText("El recurso no existe o no está disponible para tu cuenta.");
       await expect(visitor.getByText(plate, { exact: true })).toHaveCount(0);
     } finally { await other.close(); }
   }
@@ -98,15 +97,15 @@ for (const [scenario, message] of [
     test.skip(fullStack, "Escenario controlado con el doble HTTP.");
     await request.post(endpoint("/__fixture/citizen"), { data: { scenario: scenario === "REVERTIDO" ? "VENCIDO" : scenario } });
     await login(page);
-    await page.getByRole("link", { name: "Agendar cita" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Agendar inspección" }).click();
     await page.getByRole("link", { name: "Registrar vehículo para agendar" }).click();
     const plate = await createVehicle(page);
-    await expect(page.getByLabel("Vehículo").filter({ visible: true })).toHaveValue(/.+/);
-    await expect(page.getByLabel("Vehículo").filter({ visible: true }).locator("option:checked")).toHaveText(plate);
+    await expect(page.getByRole("link", { name: "Seleccionar centro" }).first()).toBeVisible();
     await selectSlot(page);
-    await page.getByRole("button", { name: "Iniciar pago simulado" }).click();
+    await expect(page.getByRole("definition").filter({ hasText: plate })).toBeVisible();
+    await page.getByRole("button", { name: "Simular pago" }).click();
     if (scenario === "REVERTIDO") {
-      await expect(page.getByText("La retención venció. Elige otro horario.")).toBeVisible();
+      await expect(page.getByRole("main").getByText("La retención venció. Elige otro horario.").filter({ visible: true })).toBeVisible();
       const id = new URL(page.url()).pathname.split("/").at(-1);
       await request.post(endpoint("/__fixture/citizen-outcome"), { data: { id, estado: "REVERTIDO" } });
       await page.getByRole("button", { name: "Consultar estado" }).click();
@@ -117,18 +116,16 @@ for (const [scenario, message] of [
       await page.reload();
       await page.getByRole("button", { name: "Abandonar retención" }).click();
     }
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText(message, { exact: true }).filter({ visible: true })).toBeVisible();
   });
 }
 
 test("PA-03 recupera un envío incierto con el mismo cuerpo y clave, incluso tras recargar", async ({ page }) => {
   test.skip(fullStack, "Se simula una respuesta perdida en el navegador.");
   await login(page);
-  await page.getByRole("link", { name: "Agendar cita" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Agendar inspección" }).click();
   await page.getByRole("link", { name: "Registrar vehículo para agendar" }).click();
-  await page.getByRole("link", { name: "Volver" }).click();
-  await expect(page).toHaveURL("/ciudadano/citas/nueva");
-  await page.getByRole("link", { name: "Registrar vehículo para agendar" }).click();
+  await expect(page.getByRole("link", { name: "Volver", exact: true })).toHaveAttribute("href", "/ciudadano/citas/nueva");
   await createVehicle(page);
   await selectSlot(page);
   const starts: string[] = [];
@@ -141,11 +138,11 @@ test("PA-03 recupera un envío incierto con el mismo cuerpo y clave, incluso tra
       await route.abort();
     } else await route.continue();
   });
-  await page.getByRole("button", { name: "Iniciar pago simulado" }).dblclick();
-  await expect(page.getByText("No se pudo confirmar el inicio. Reintenta el mismo envío.")).toBeVisible();
+  await page.getByRole("button", { name: "Simular pago" }).click();
+  await expect(page.getByRole("main").getByText("No se pudo confirmar el inicio. Reintenta el mismo envío.").filter({ visible: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Reintentar el mismo envío" }).click();
-  await expect(page.getByText("Cita confirmada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Cita confirmada", { exact: true }).filter({ visible: true })).toBeVisible();
   expect(starts).toHaveLength(2);
   expect(starts[0]).toBe(starts[1]);
 });
@@ -154,13 +151,14 @@ test("PA-03 muestra un horario ocupado y permite volver a elegir", async ({ page
   test.skip(fullStack, "Conflicto inyectado por el doble HTTP.");
   await request.post(endpoint("/__fixture/citizen"), { data: { scenario: "OCUPADO" } });
   await login(page);
-  await page.getByRole("link", { name: "Agendar cita" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Agendar inspección" }).click();
   await page.getByRole("link", { name: "Registrar vehículo para agendar" }).click();
   await createVehicle(page);
   await selectSlot(page);
-  await page.getByRole("button", { name: "Iniciar pago simulado" }).click();
-  await expect(page.getByText("Ese horario ya no está libre. Selecciona otro.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Revisar reserva" })).toBeDisabled();
+  await page.getByRole("button", { name: "Simular pago" }).click();
+  await expect(page.getByRole("main").getByText("Ese horario ya no está libre. Selecciona otro.").filter({ visible: true })).toBeVisible();
+  await page.getByRole("link", { name: "Cambiar horario" }).click();
+  await expect(page.getByRole("list", { name: "Horarios libres" })).toBeVisible();
 });
 
 test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ page, request }, info) => {
@@ -193,32 +191,32 @@ test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ 
   await expect(page.getByRole("main").getByRole("alert")
     .filter({ hasText: "La inspección indicada no está disponible para reinspección." })).toBeVisible();
   await page.goto(link);
-  await expect(page.getByText("Reinspección", { exact: true })).toBeVisible();
-  const select = page.getByLabel("Vehículo").filter({ visible: true });
-  await expect(select).toHaveValue(vehicle.id);
-  await expect(select).toBeDisabled();
-  await expect(select.locator("option:checked")).toHaveText(vehicle.matricula);
+  await expect(page.getByRole("main").getByText("Reinspección vinculada al resultado previo.", { exact: true }).filter({ visible: true })).toBeVisible();
+  const centers = page.getByRole("link", { name: "Seleccionar centro" });
+  await expect(centers.first()).toHaveAttribute("href", new RegExp("vehiculo=" + vehicle.id));
+  await expect(page.getByRole("heading", { name: "Selecciona el vehículo" })).toHaveCount(0);
 });
 
 test("edita el perfil y actualiza y archiva un vehículo propio", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop-chromium", "El CRUD se verifica una vez por entorno.");
   await login(page);
-  await page.getByRole("link", { name: "Mi perfil" }).click();
+  await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Mi perfil", exact: true }).click();
+  await page.getByRole("link", { name: "Editar perfil" }).click();
   await page.getByLabel("Celular").filter({ visible: true }).fill("8095550101");
   await page.getByRole("button", { name: "Guardar perfil" }).click();
-  await expect(page.getByText("Perfil actualizado.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Perfil actualizado.").filter({ visible: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Celular").filter({ visible: true })).toHaveValue("8095550101");
   await page.goto("/ciudadano/vehiculos/nuevo");
   const plate = await createVehicle(page);
-  await page.getByRole("link", { name: "Editar " + plate }).click();
+  await expect(page.getByRole("heading", { name: plate, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Editar vehículo" }).click();
   await page.getByRole("textbox", { name: "Año", exact: true }).fill("2024");
   await page.getByRole("button", { name: "Guardar vehículo" }).click();
-  const row = page.getByRole("row").filter({ hasText: plate });
-  await expect(row.getByText("2024", { exact: true })).toBeVisible();
-  await row.getByRole("link").click();
+  await expect(page.getByRole("definition").filter({ hasText: /^2024$/ })).toBeVisible();
+  await page.getByRole("link", { name: "Editar vehículo" }).click();
   await page.getByRole("button", { name: "Archivar vehículo" }).click();
   await page.getByRole("button", { name: "Confirmar archivo" }).click();
   await expect(page.getByRole("heading", { name: "Mis vehículos" })).toBeVisible();
-  await expect(row).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: plate })).toHaveCount(0);
 });

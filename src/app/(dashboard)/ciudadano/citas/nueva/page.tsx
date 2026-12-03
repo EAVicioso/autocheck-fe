@@ -1,6 +1,8 @@
-import type { SearchParams } from "@/core/search";
-import { NewAppointmentPage } from "@/features/appointments/booking";
+import { PortalPage } from "@/components/ui/layout";
+import { BookingScreen } from "@/features/appointments/screens";
 
-export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  return <NewAppointmentPage query={await searchParams} />;
+export default function Page(props: PageProps<"/ciudadano/citas/nueva">) {
+  return <PortalPage><Content {...props} /></PortalPage>;
 }
+
+async function Content({ searchParams }: PageProps<"/ciudadano/citas/nueva">) { return <BookingScreen search={await searchParams} />; }

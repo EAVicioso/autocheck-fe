@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Input, Select, Textarea } from "@/components/ui/controls";
+import { ActionLink, Button, Input, Select, Textarea } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/dialog";
 import { AlertBanner } from "@/components/ui/feedback";
 import { FormField } from "@/components/ui/form-field";
@@ -72,14 +72,26 @@ export function InspectionEditor({ initial, categories, subcategories }: {
     <p className="text-sm text-muted">Reglas de inspección {inspection.versionReglas}</p>
     <InspectionCounts {...inspection} />
     {feedback && <AlertBanner variant={feedback.error ? "error" : "notice"}>{feedback.message}</AlertBanner>}
-    {inspection.estado === "CERRADA" ? <p>La inspección está cerrada. El resultado es definitivo.</p> :
+    {inspection.estado === "CERRADA" ? <section className="space-y-4" aria-labelledby="final-decision-title">
+      <h3 id="final-decision-title" className="text-xl font-semibold">Decisión final: {inspection.resultado}</h3>
+      <p>La inspección está cerrada y el resultado es definitivo.</p>
+      <div className="rounded-control border border-subtle bg-brand-tint p-4">
+        <p className="font-semibold">Resumen de defectos</p>
+        {inspection.defectos?.length ? <ul className="mt-2 list-disc space-y-1 pl-5">{inspection.defectos.map((defect, index) =>
+          <li key={index}>{defect.descripcion} · {defect.severidad} · {defect.cantidad}</li>,
+        )}</ul> : <p className="mt-2">Sin defectos registrados.</p>}
+      </div>
+      <ActionLink href="/inspector">
+        Finalizar y volver al tablero
+      </ActionLink>
+    </section> :
       <form className="space-y-4" method="post" noValidate onSubmit={(event) => {
         void form.handleSubmit((input) => {
           if (pending || conflict || confirm) return;
           mutate(() => saveDefects(inspection.id, inspection.version, input), "Registro guardado.");
         })(event);
       }}>
-        <fieldset className="space-y-4" disabled={pending || conflict || confirm}>
+        <fieldset className="space-y-4" disabled={pending || conflict}>
           {fields.length === 0 && <p>{inspection.defectos === null
             ? "Agrega los defectos observados o guarda el registro vacío para declarar cero defectos."
             : "El registro no contiene defectos."}</p>}

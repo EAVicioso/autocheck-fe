@@ -66,6 +66,7 @@ describe("editor de inspección", () => {
     expect(screen.getByRole("button", { name: "Cerrar inspección" })).toHaveFocus();
     await user.keyboard("{Enter}");
     const dialog = screen.getByRole("dialog", { name: "Confirmar resultado" });
+    expect(screen.getByRole("button", { name: "Cerrar inspección" })).toBeEnabled();
     expect(close).not.toHaveBeenCalled();
     const confirm = within(dialog).getByRole("button", { name: "Confirmar cierre" });
     act(() => {

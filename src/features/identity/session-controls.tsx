@@ -2,21 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Rol } from "@/shared/api/contract.generated";
 import { useNotifications } from "@/shared/notifications/context";
 import { Button } from "@/components/ui/controls";
+import type { SessionProfile } from "./profile";
 import { useSession } from "./session-context";
 
-export function SessionControls({ role }: { role: Rol }) {
+export function SessionControls({ profile }: { profile: SessionProfile }) {
   const session = useSession();
-  const { status, revalidate } = session;
+  const { initialize } = session;
+  const role = profile.rol;
   const router = useRouter();
   const { notify } = useNotifications();
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    if (status === "loading") void revalidate();
-  }, [status, revalidate]);
+    initialize(profile);
+  }, [initialize, profile]);
 
   useEffect(() => {
     if (closing) return;
@@ -31,8 +32,7 @@ export function SessionControls({ role }: { role: Rol }) {
     } catch {
       notify({ kind: "error", message: "No se pudo confirmar el cierre de sesión con AutoCheck." });
     } finally {
-      router.replace("/login");
-      router.refresh();
+      window.location.replace("/login");
     }
   }
 

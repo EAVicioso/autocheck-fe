@@ -1,6 +1,8 @@
-import { VehicleEditor } from "@/features/vehicles/pages";
+import { PortalPage } from "@/components/ui/layout";
+import { VehicleScreen } from "@/features/citizen/screens";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <VehicleEditor id={(await params).id} />;
+export default function Page(props: PageProps<"/ciudadano/vehiculos/[id]">) {
+  return <PortalPage><Content {...props} /></PortalPage>;
 }
 
+async function Content({ params, searchParams }: PageProps<"/ciudadano/vehiculos/[id]">) { const [route, search] = await Promise.all([params, searchParams]); return <VehicleScreen id={route.id} saved={search.guardado === "1"} />; }

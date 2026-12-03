@@ -1,7 +1,8 @@
-import type { SearchParams } from "@/core/search";
-import { VehiclesPage } from "@/features/vehicles/pages";
+import { PortalPage } from "@/components/ui/layout";
+import { VehicleList } from "@/features/citizen/screens";
 
-export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  return <VehiclesPage page={(await searchParams).pagina} />;
+export default function Page(props: PageProps<"/ciudadano/vehiculos">) {
+  return <PortalPage><Content {...props} /></PortalPage>;
 }
 
+async function Content({ searchParams }: PageProps<"/ciudadano/vehiculos">) { return <VehicleList search={await searchParams} />; }

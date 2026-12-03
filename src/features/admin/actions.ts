@@ -1,6 +1,11 @@
 "use server";
 
-import { notFound } from "next/navigation";
+import { z } from "zod";
+import type { Version } from "@/shared/api/contract.generated";
+import type { FormResult } from "@/components/ui/action-form";
+import { portalError, portalRequest } from "@/features/inspections/backend";
+import { adminAccess } from "./access";
+import { notFound, redirect } from "next/navigation";
 import { hasAdminAccess, sectionAccess } from "@/core/access";
 import { uuid } from "@/core/search";
 import { requireAdminAccess, sectionData } from "@/core/section-server";
@@ -93,4 +98,33 @@ export async function saveRule(_previous: AdminFeedback, data: FormData) {
   if (!parsed.success) return invalid("Introduce un M entero mayor o igual a cero y una fecha de vigencia válida.");
   return adminMutation(() => sectionData(access.api, "POST /api/configuracion/reglas-inspeccion", { body: parsed.data }),
     "/admin/reglas", "Nueva versión de M registrada.");
+}
+
+const roleSchema = z.enum(["Ciudadano", "Inspector", "Administrador"]);
+const permissions = ["usuarios.gestionar", "centros.gestionar", "reglas.gestionar", "auditoria.consultar"] as const;
+const invalidWorkspace = { message: "Revisa los datos enviados." };
+
+export async function updateAccess(id: string, version: Version | undefined, _state: FormResult, form: FormData): Promise<FormResult> {
+  const admin = await adminAccess("usuarios.gestionar");
+  const role = roleSchema.safeParse(form.get("rol"));
+  const grants = z.array(z.enum(permissions)).safeParse(form.getAll("permiso"));
+  const center = form.get("centroId") || admin?.centroId || null;
+  if (!admin || id === admin.id || !role.success || !grants.success || !uuid.safeParse(id).success
+    || (center !== null && !uuid.safeParse(center).success) || (role.data === "Inspector" && !center)) return invalidWorkspace;
+  const result = await portalRequest("PATCH /api/usuarios/{id}/acceso", { params: { id },
+    body: { rol: role.data, permisos: role.data === "Administrador" ? grants.data : [],
+      centroId: center as string | null, activo: form.get("activo") === "on", version },
+  });
+  if (!result?.ok) return { message: result?.error?.codigo === "ASIGNACIONES_PENDIENTES"
+    ? "Resuelve las citas asignadas antes de cambiar el acceso." : portalError(result) };
+  redirect("/admin/usuarios?guardado=1");
+}
+
+export async function assignInspector(id: string, _state: FormResult, form: FormData): Promise<FormResult> {
+  if (!await adminAccess("centros.gestionar")) return invalidWorkspace;
+  const inspector = uuid.safeParse(form.get("inspectorId"));
+  if (!inspector.success || !uuid.safeParse(id).success) return invalidWorkspace;
+  const result = await portalRequest("PUT /api/citas/{id}/inspector", { params: { id }, body: { inspectorId: inspector.data } });
+  if (!result?.ok) return { message: portalError(result) };
+  redirect("/admin/citas?asignada=1");
 }

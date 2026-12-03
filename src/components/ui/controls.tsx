@@ -24,6 +24,14 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input {...props} className={cn(control, className)} />;
 }
 
+export function ActionLink({ secondary = false, className, ...props }: ComponentProps<typeof Link> & { secondary?: boolean }) {
+  return <Link {...props} className={cn(
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 font-semibold",
+    secondary ? "border border-brand-primary bg-surface text-brand-primary hover:bg-brand-tint"
+      : "bg-brand-primary text-on-brand hover:bg-brand-primary-hover", className,
+  )} />;
+}
+
 export function ButtonLink({ className, ...props }: ComponentProps<typeof Link>) {
   return <Link {...props} className={cn(
     "inline-flex min-h-11 items-center justify-center rounded-control border border-subtle bg-surface-elevated px-4 py-2 font-semibold hover:bg-surface",

@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from "react-hook-form";
 import type { z } from "zod";
 import { Button, Input } from "@/components/ui/controls";
+import { Stepper } from "@/components/ui/stepper";
 import { FormField } from "@/components/ui/form-field";
 import { AlertBanner } from "@/components/ui/feedback";
 import { useHydrated } from "@/core/use-hydrated";
@@ -23,11 +23,12 @@ type Field<T extends FieldValues> = {
   autoComplete?: string;
 };
 
-function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label, submit }: {
+function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label, steps, submit }: {
   resolver: Resolver<T>;
   defaults: DefaultValues<T>;
   fields: Field<T>[];
   label: string;
+  steps?: readonly string[];
   submit(values: T): Promise<string | void>;
 }) {
   const { formState, register, control, handleSubmit, setError } = useForm<T>({
@@ -52,19 +53,26 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
         }
       }
       const retryAfter = error instanceof SessionActionError ? Number(error.retryAfter) : 0;
-      if (problem?.codigo === "CUENTA_BLOQUEADA") {
-        setMessage(retryAfter > 0 ? "Cuenta bloqueada. Vuelve a intentar en " + retryAfter + " s."
-          : "La cuenta está bloqueada temporalmente.");
+      const rateLimited = error instanceof SessionActionError && error.status === 429;
+      const fallback = retryAfter > 0 ? "Vuelve a intentar en " + retryAfter + " s."
+        : rateLimited ? "Demasiadas solicitudes. Espera un minuto y vuelve a intentar." : "La solicitud no pudo completarse.";
+      if (rateLimited && problem?.codigo === "CUENTA_BLOQUEADA") {
+        setMessage(problem.detail ?? (retryAfter > 0 ? "Cuenta bloqueada. " + fallback
+          : "Cuenta bloqueada. El bloqueo dura 15 minutos desde el quinto intento fallido."));
         return;
       }
-      const fallback = retryAfter > 0 ? "Vuelve a intentar en " + retryAfter + " s." : "La solicitud no pudo completarse.";
+      if (rateLimited && (!problem?.codigo || problem.codigo === "SOLICITUD_RECHAZADA")) {
+        setMessage(fallback);
+        return;
+      }
       setMessage(problem?.detail ?? problem?.title ?? fallback);
     }
   });
 
   return (
-    <form method="post" noValidate onSubmit={onSubmit}>
-      <fieldset disabled={!ready} className="space-y-3">
+    <form className="space-y-4" method="post" noValidate onSubmit={onSubmit}>
+      {steps && <Stepper steps={steps} current={done ? steps.length : 0} label="Progreso del formulario" />}
+      <fieldset disabled={!ready} className="space-y-4">
       {fields.map(({ name, label, type = "text", autoComplete }) => type === "hidden"
         ? <Input key={name} type="hidden" {...register(name)} />
         : <FormField key={name} control={control} name={name} label={label}>
@@ -82,29 +90,27 @@ const password = { name: "contrasena", label: "Contraseña", type: "password" } 
 
 export function LoginForm({ renew }: { renew: boolean }) {
   const { login, revalidate } = useSession();
-  const router = useRouter();
 
   useEffect(() => {
     if (!renew) return;
     let active = true;
     void revalidate().then((profile) => {
       if (!active || !profile) return;
-      router.replace(roleHome[profile.rol]);
-      router.refresh();
+      window.location.replace(roleHome[profile.rol]);
     });
     return () => { active = false; };
-  }, [renew, revalidate, router]);
+  }, [renew, revalidate]);
 
   return (
     <>
       <IdentityForm<z.infer<typeof loginSchema>> resolver={zodResolver(loginSchema)}
         defaults={{ correo: "", contrasena: "" }}
         fields={[email, { ...password, autoComplete: "current-password" }]}
-        label="Iniciar sesión"
+        label="Iniciar sesión" steps={["Credenciales", "Acceso"]}
         submit={async (body) => {
           const profile = await login(body);
-          router.replace(roleHome[profile.rol]);
-          router.refresh();
+          // A new document uses the just-committed session cookies for the portal.
+          window.location.replace(roleHome[profile.rol]);
         }} />
       <Link href="/recuperacion">Recuperar contraseña</Link>
     </>
@@ -115,7 +121,7 @@ export function RegistrationForm() {
   return <IdentityForm<z.infer<typeof registrationSchema>> resolver={zodResolver(registrationSchema)}
     defaults={{ nombre: "", correo: "", contrasena: "" }}
     fields={[{ name: "nombre", label: "Nombre", autoComplete: "name" }, email, { ...password, autoComplete: "new-password" }]}
-    label="Registrarme"
+    label="Registrarme" steps={["Datos de cuenta", "Solicitud recibida"]}
     submit={async (body) => {
       const result = await sessionAction("registro", body);
       return result.estado === "PENDIENTE_CONFIRMACION"

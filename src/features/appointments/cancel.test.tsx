@@ -26,6 +26,7 @@ const request = vi.mocked(citizenRequest);
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.resetAllMocks();
   vi.useRealTimers();
 });
@@ -49,7 +50,7 @@ it("deshabilita la cancelación abierta al alcanzar exactamente el inicio", asyn
   expect(request).not.toHaveBeenCalled();
 });
 
-it("consulta primero y repite la misma clave y motivo ante un resultado incierto", async () => {
+it("consulta primero y conserva la misma clave y motivo incluso tras recargar", async () => {
   vi.useFakeTimers({ now: start - 30_000 });
   request.mockRejectedValueOnce(new Error("network"))
     .mockResolvedValueOnce(appointment)
@@ -57,6 +58,11 @@ it("consulta primero y repite la misma clave y motivo ante un resultado incierto
   openDialog();
   fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
   await act(async () => {});
+  cleanup();
+  render(<CancelAppointment id={id} inicioUtc={inicioUtc} reschedule="/ciudadano/citas/nueva" />);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+  expect(screen.getByLabelText("Motivo de cancelación")).toHaveValue("Otro horario");
   fireEvent.click(screen.getByRole("button", { name: "Reintentar cancelación" }));
   await act(async () => {});
   expect(request.mock.calls.map(([command]) => command.action)).toEqual(["cancel", "appointment", "cancel"]);

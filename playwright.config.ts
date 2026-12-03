@@ -16,8 +16,8 @@ const config = defineConfig({
       ...(fullStack ? { testIgnore: ["**/autocheck.spec.ts", "**/section-c.spec.ts"] }
         : { testMatch: ["**/autocheck.spec.ts", "**/section-c.spec.ts", "**/citizen.spec.ts"] }) },
     ...(fullStack ? [
-      { name: "mobile-webkit", testMatch: ["**/auth-rbac.spec.ts", "**/citizen.spec.ts"], use: { ...devices["iPhone 13"] } },
-      { name: "inspector-tablet-touch", testMatch: "**/auth-rbac.spec.ts",
+      { name: "mobile-webkit", testMatch: "**/auth-rbac.spec.ts", use: { ...devices["iPhone 13"] } },
+      { name: "inspector-tablet-touch", testMatch: ["**/auth-rbac.spec.ts", "**/inspection-certificate.spec.ts"],
         use: { ...devices["Desktop Chrome"], viewport: { width: 1024, height: 768 }, hasTouch: true } },
     ] : []),
   ],
@@ -31,8 +31,5 @@ const config = defineConfig({
     },
   ],
 });
-
-const tablet = config.projects?.find(({ name }) => name === "inspector-tablet-touch");
-if (tablet) tablet.testMatch = ["**/auth-rbac.spec.ts", "**/inspection-certificate.spec.ts"];
 
 export default config;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, LabeledControl, Textarea } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/dialog";
 import { AlertBanner } from "@/components/ui/feedback";
+import { cancelCommand } from "@/features/payments/contract";
 import { CitizenRequestError, citizenRequest } from "@/features/payments/client";
 
 export function CancelAppointment({ id, inicioUtc, reschedule }: { id: string; inicioUtc: string; reschedule: string }) {
@@ -18,6 +19,26 @@ export function CancelAppointment({ id, inicioUtc, reschedule }: { id: string; i
   const running = useRef(false);
   const attempt = useRef<{ key: string; motivo: string } | undefined>(undefined);
   const startsAt = Date.parse(inicioUtc);
+  const storageKey = "autocheck:cancel:" + id;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = cancelCommand.safeParse(JSON.parse(sessionStorage.getItem(storageKey) ?? "null"));
+        if (saved.success && saved.data.id === id) {
+          attempt.current = saved.data;
+          setReason(saved.data.motivo);
+          setUncertain(true);
+        }
+      } catch { /* An unavailable store has no attempt to resume. */ }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [id, storageKey]);
+
+  function clearAttempt() {
+    attempt.current = undefined;
+    try { sessionStorage.removeItem(storageKey); } catch { /* The server has the final state. */ }
+  }
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -31,7 +52,7 @@ export function CancelAppointment({ id, inicioUtc, reschedule }: { id: string; i
   }, [startsAt]);
 
   function finish() {
-    attempt.current = undefined;
+    clearAttempt();
     setUncertain(false);
     setMode(undefined);
     if (mode === "reschedule") router.push(reschedule);
@@ -45,7 +66,7 @@ export function CancelAppointment({ id, inicioUtc, reschedule }: { id: string; i
       return true;
     }
     if (result.estado !== "CONFIRMADA" || Date.parse(result.inicioUtc) <= Date.now()) {
-      attempt.current = undefined;
+      clearAttempt();
       setUncertain(false);
       setMode(undefined);
       router.refresh();
@@ -66,13 +87,20 @@ export function CancelAppointment({ id, inicioUtc, reschedule }: { id: string; i
         return;
       }
       attempt.current ??= { key: crypto.randomUUID(), motivo: reason.trim() };
-      await citizenRequest({ action: "cancel", id, ...attempt.current });
+      const command = { action: "cancel" as const, id, ...attempt.current };
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(command));
+      } catch {
+        setMessage("No se pudo guardar la solicitud en esta pestaña. Habilita el almacenamiento para cancelar.");
+        return;
+      }
+      await citizenRequest(command);
       finish();
     } catch (error) {
       if (error instanceof CitizenRequestError && error.status === 401) {
         router.replace("/login?renovar=1");
       } else if (error instanceof CitizenRequestError && [400, 403, 404].includes(error.status)) {
-        attempt.current = undefined;
+        clearAttempt();
         setUncertain(false);
         setMessage("No se pudo cancelar la cita.");
       } else {

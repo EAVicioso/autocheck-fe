@@ -1,8 +1,5 @@
 x-api: &api
   image: autocheck-api-e2e:local
-  build:
-    context: ${AUTOCHECK_API_CHECKOUT:-./.ci/autocheck-api}
-    dockerfile: AutoCheck.Api/Dockerfile
   network_mode: service:postgres
   environment:
     ASPNETCORE_ENVIRONMENT: Testing
@@ -13,6 +10,7 @@ x-api: &api
     Supabase__SecretKey: e2e-only
     Gemini__ApiKey: e2e-only
     MongoDb__ConnectionString: mongodb://127.0.0.1:27017
+    Certificates__FrontendBaseUrl: https://127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}
     Certificates__PublicBaseUrl: http://127.0.0.1:${AUTOCHECK_E2E_BACKEND_PORT:-3401}
     Certificates__PfxPath: /e2e/tls/certificate.pfx
     Certificates__PfxPassword: e2e-only
@@ -48,6 +46,8 @@ services:
       - sh
       - -ec
       - >
+        if [ -s /tls/key.pem ] && [ -s /tls/certificate.pfx ] &&
+        openssl x509 -in /tls/cert.pem -noout -checkend 0; then exit 0; fi;
         openssl req -x509 -newkey rsa:2048 -nodes -days 2
         -subj /CN=providers -addext subjectAltName=DNS:providers,DNS:generativelanguage.googleapis.com,IP:127.0.0.1
         -keyout /tls/key.pem -out /tls/cert.pem &&
@@ -106,6 +106,9 @@ services:
 
   api:
     <<: *api
+    build:
+      context: ${AUTOCHECK_API_CHECKOUT:-./.ci/autocheck-api}
+      dockerfile: AutoCheck.Api/Dockerfile
     depends_on:
       seed:
         condition: service_completed_successfully

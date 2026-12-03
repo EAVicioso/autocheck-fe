@@ -1,5 +1,10 @@
-import { ProtectedPage } from "@/features/identity/guards";
+import { PortalPage } from "@/components/ui/layout";
+import { AdminDashboard } from "@/features/admin/oversight";
 
 export default function Page() {
-  return <ProtectedPage role="Administrador" title="Área administrativa" />;
+  return <PortalPage><Content /></PortalPage>;
+}
+
+function Content() {
+  return <AdminDashboard />;
 }

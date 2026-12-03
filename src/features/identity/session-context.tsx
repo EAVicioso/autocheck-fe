@@ -13,6 +13,7 @@ type SessionContextValue = SessionState & {
   login(body: Login): Promise<SessionProfile>;
   logout(): Promise<void>;
   revalidate(): Promise<SessionProfile | null>;
+  initialize(profile: SessionProfile): void;
   recordActivity(): Promise<boolean>;
   clear(): void;
 };
@@ -28,6 +29,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(() => {
     generation.current++;
     setSession({ status: "anonymous", profile: null });
+  }, []);
+
+  const initialize = useCallback((profile: SessionProfile) => {
+    if (transitioning.current) return;
+    setSession(current => current.status === "loading" ? { status: "active", profile } : current);
   }, []);
 
   const revalidate = useCallback((): Promise<SessionProfile | null> => {
@@ -101,7 +107,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   const markActivity = useEffectEvent(() => recordActivity());
-  const expireLocally = useEffectEvent(() => void logout().catch(() => {}));
+  const expireLocally = useEffectEvent(() => void logout().catch(() => {}).finally(() => {
+    window.location.replace("/sesion-expirada");
+  }));
   const actorId = session.profile?.id;
 
   useEffect(() => {
@@ -160,7 +168,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [actorId]);
 
-  return <SessionContext value={{ ...session, login, logout, recordActivity, revalidate, clear }}>{children}</SessionContext>;
+  return <SessionContext value={{ ...session, login, logout, recordActivity, revalidate, initialize, clear }}>{children}</SessionContext>;
 }
 
 export function useSession() {
