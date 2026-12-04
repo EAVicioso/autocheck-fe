@@ -33,9 +33,12 @@ it("expone controles nativos etiquetados y un botón táctil", async () => {
   await user.click(screen.getByRole("checkbox", { name: "Acepto" }));
   expect(screen.getByRole("checkbox")).toBeChecked();
   expect(screen.getByLabelText("Día")).toHaveValue("2026-11-25");
+  expect(screen.getByLabelText("Día")).toHaveClass("min-h-12");
   expect(screen.getByLabelText("Día")).toHaveAttribute("data-time-zone", "America/Santo_Domingo");
   expect(screen.getByRole("combobox", { name: "Centro" })).toHaveValue("Centro de prueba");
   await user.type(screen.getByRole("textbox", { name: "Observaciones" }), "Revisar");
+  expect(screen.getByRole("textbox", { name: "Observaciones" })).toHaveAttribute("rows", "3");
+  expect(screen.getByRole("textbox", { name: "Observaciones" })).toHaveClass("resize-y");
   await user.click(screen.getByRole("radio", { name: "Segunda" }));
   expect(choose).toHaveBeenCalledWith("b");
 });
@@ -58,6 +61,7 @@ it("vincula el error Zod al campo y conserva el valor al corregir", async () => 
   await user.click(screen.getByRole("button"));
   expect(await screen.findByText("Escribe un código.")).toBeVisible();
   expect(field).toHaveAccessibleDescription("Escribe un código.");
+  expect(field).toHaveAttribute("aria-invalid", "true");
   await user.type(field, "A");
   await user.click(screen.getByRole("button"));
   expect(submit.mock.calls[0][0]).toEqual({ code: "A" });

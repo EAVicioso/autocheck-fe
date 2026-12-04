@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { RoleSidebar } from "@/components/ui/layout";
+import { RoleSidebar } from "@/components/ui/role-sidebar";
 
 export type PortalItem = { label: string; href: string };
 export function PortalNav({ items }: { items: PortalItem[] }) {

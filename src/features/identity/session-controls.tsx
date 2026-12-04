@@ -21,6 +21,7 @@ export function SessionControls({ profile }: { profile: SessionProfile }) {
 
   useEffect(() => {
     if (closing) return;
+    if (session.status === "expired") router.replace("/sesion-expirada");
     if (session.status === "anonymous") router.replace("/login");
     if (session.status === "active" && session.profile.rol !== role) router.refresh();
   }, [closing, role, router, session.status, session.profile]);
