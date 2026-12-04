@@ -1,14 +1,28 @@
 import { expect, it } from "vitest";
 import type { Alerta } from "@/shared/api/contract.generated";
 import { parseReportFilters, reportFilters } from "./report-filters";
-import { distinctAlertWindows, percentageLabel, rejectionLabel } from "./report-view-model";
+import { alertsPayload, distinctAlertWindows, percentageLabel, rejectionLabel } from "./report-view-model";
 
-it("presenta el porcentaje proyectado y el caso sin cerradas", () => {
-  expect(rejectionLabel(0, null)).toBe("Sin datos");
-  expect(rejectionLabel(4, 25)).toBe("25%");
+it("calcula el rechazo por cerradas y presenta el caso sin inspecciones", () => {
+  expect(rejectionLabel(0, 0)).toBe("Sin datos");
+  expect(rejectionLabel(10, 2)).toBe("20%");
   expect(rejectionLabel(4, 0)).toBe("0%");
   expect(percentageLabel(2000 / 21)).toBe("95.24%");
   expect(percentageLabel(100)).toBe("100%");
+});
+
+it("acepta solo ventanas completas con más de 95% de aprobación", () => {
+  const id = (number: number) => "00000000-0000-4000-8000-" + String(number).padStart(12, "0");
+  const window = { id: id(1), centroId: id(2), inspectorId: id(3), fecha: "2026-11-26",
+    inspecciones: Array.from({ length: 21 }, (_, index) => id(100 + index)),
+    desdeUtc: "2026-11-25T10:00:00Z", hastaUtc: "2026-11-26T10:00:00Z",
+    aprobadas: 20, total: 21, porcentaje: 2000 / 21 };
+  const accepts = (item: object) => alertsPayload.safeParse({ ultimaActualizacionUtc: null, items: [item] }).success;
+  expect(accepts(window)).toBe(true);
+  expect(accepts({ ...window, aprobadas: 21, porcentaje: 100 })).toBe(true);
+  expect(accepts({ ...window, aprobadas: 19, porcentaje: 1900 / 21 })).toBe(false);
+  expect(accepts({ ...window, inspecciones: window.inspecciones.slice(1) })).toBe(false);
+  expect(accepts({ ...window, inspecciones: Array(21).fill(id(100)) })).toBe(false);
 });
 
 it("conserva días civiles inclusivos, incluida la fecha límite del rango", () => {
