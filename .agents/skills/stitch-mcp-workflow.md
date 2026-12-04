@@ -2,6 +2,8 @@
 
 Proyecto [AutoCheck UI Project](https://stitch.google.com/projects/11913831292782401288?pli=1), recurso `projects/11913831292782401288`. Antes de cambiar cada pantalla o componente, llama a `get_project`, `list_screens` y `get_screen` según corresponda. Lee el HTML con `download_file` y revisa las capturas, activos, jerarquía, estados, puntos de quiebre y variantes aplicables. Registra el ID de pantalla, archivo y fecha de consulta. El archivo es evidencia observada, sin garantía de numeración de revisiones por pantalla.
 
+Registra el delta del repositorio en la [memoria de auditoría](../memories/ui-stitch-drift-audit.md). Las proporciones objetivo están en [DESIGN](../DESIGN.md); el inventario conserva los recursos de diseño y sus revisiones históricas.
+
 ## Consolidación
 
 La revisión del 25 de noviembre de 2026 consultó los 43 recursos mediante MCP y leyó los 35 HTML de diseño. Los estilos muestran Inter, fondos `#f8f9ff` y `#ffffff`, tintas `#0c1d2d` y `#434654`, primarios `#0040a2` y `#0c56d0`, acentos `#9d4300`, y radios desde `rounded-sm` hasta `rounded-full`. Bootstrap del catálogo usa Inter con respaldo de sistema, el primario de mayor contraste y una escala de espaciamiento de 4, 8, 16, 24 y 32 px. Se unificó el radio en 8 px para controles y 12 px para paneles, con una sombra de panel. Los colores de estado y el borde se eligieron para contraste y tienen etiqueta visible. La lista de assets incluye Technical Blueprint v1, Dominicana ITV Precision v1, Blueprint Enterprise v1, Fidelity Design System v2 y Mi sistema de diseño v2. La elección se basó en los HTML usados en el proyecto. [Tokens del repo](../../src/app/globals.css)

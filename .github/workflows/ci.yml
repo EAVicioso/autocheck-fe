@@ -46,6 +46,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e-fullstack:
+    name: e2e-fullstack (${{ matrix.project }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -53,7 +54,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop-chromium, mobile-webkit, inspector-tablet-touch]
+        include:
+          - project: desktop-chromium
+            browser: chromium
+          - project: mobile-webkit
+            browser: webkit
+          - project: inspector-tablet-touch
+            browser: chromium
     env:
       AUTOCHECK_E2E_FULLSTACK: "1"
     steps:
@@ -70,7 +77,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Install Playwright browser and dependencies
+        timeout-minutes: 13
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
+        run: |
+          timeout --kill-after=15s 6m npx playwright install --with-deps "$PLAYWRIGHT_BROWSER" ||
+            timeout --kill-after=15s 6m npx playwright install --with-deps "$PLAYWRIGHT_BROWSER"
       - name: Start API, providers and frontend
         run: |
           docker compose -f docker-compose.e2e.yml up --build -d

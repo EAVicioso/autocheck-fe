@@ -10,29 +10,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # AutoCheck frontend
 
-## System Architecture & Tech Stack Overview
+## Arquitectura y reglas de trabajo
 
-App Router, React y TypeScript estricto. Usa Tailwind CSS, React Hook Form + Zod, React Context, Supabase Auth/Realtime, Vitest/RTL y Playwright. Lee [contrato HTTP](.agents/API_CONTRACT.md) y [handoff de dominio](.agents/BACKEND_CONTEXT_TRANSFER.md); conserva sus diferencias con el SRS y los diseños. Las operaciones `[PENDIENTE_EN_BACKEND]` están indisponibles. Ante divergencia consulta antes de alterar el contrato.
+- Next.js App Router, React, TypeScript estricto, Tailwind CSS, React Hook Form + Zod, React Context y Supabase Auth/Realtime.
+- Frontend modular por feature. Vertical Slice Architecture pertenece a .NET. Sigue la [guía de estructura](.agents/skills/feature-slices-architecture.md).
+- Usa el [contrato HTTP](.agents/API_CONTRACT.md), el [handoff](.agents/BACKEND_CONTEXT_TRANSFER.md) y la [guía RBAC](.agents/skills/rbac-security-timezone.md). Ante divergencias de contrato, consulta antes de cambiar el wire.
+- Para pantallas, aplica el [sistema de diseño](.agents/DESIGN.md) y registra evidencia según el [flujo Stitch](.agents/skills/stitch-mcp-workflow.md).
+- Para features y fixes, aplica las [puertas de pruebas y CI](.agents/skills/testing-e2e-ci.md) y la [matriz PA](.agents/tasks/99-qa-pa-e2e-matrix.md).
+- Para ramas, aprobación y ciclo A → B → C → A, aplica la [guía Git y PR](.agents/skills/git-pr-workflow.md). Formato de entrega en la [plantilla](.github/PULL_REQUEST_TEMPLATE.md).
 
 ## Ownership & Division of Responsibilities
 
-| Owner | Slices y responsabilidades |
-| --- | --- |
-| A · Sebastián Tavares | `src/features/{citizen,vehicles,appointments,payments}/`. Registro/perfil, vehículos, citas, Realtime y pago sandbox (CU-01–04). |
-| B · Manuel Polo | `src/features/{inspections,certificates,history}/`, `src/app/verificar/`. Inspección táctil, cierre, historial, PDF y QR sin PII (CU-05–07, CU-10). |
-| C · Engels Vicioso | `src/components/ui/`, `src/core/`, `src/features/{admin,dashboards,audit,chatbot}/`. Primitivos, Auth/RBAC, centros/rampas/M, métricas, alertas, auditoría y chatbot (CU-08/09/11–13). El bootstrap conserva asistencia en `src/features/assistance/`. |
+| Owner | Slices y rutas | CU / RF / PA | Familias HTTP (`/api`) | Entregables Stitch y funcionales |
+| --- | --- | --- | --- | --- |
+| A · Sebastián Tavares | `src/features/{citizen,vehicles,appointments,payments}/`. Onboarding en `(auth)` y UI de `identity`; Realtime en `availability`; `/ciudadano/{perfil,vehiculos,citas,pagos}`. | CU-01–04 · RF-CIT-01–03 · IS-03 · IC-03 · RS-09–11 · PA-01–04 | `auth`, `usuarios/me`, `vehiculos`, `catalogos`, `centros/{id}/disponibilidad`, `citas`, `pagos/intentos` | Registro y login, perfil y vehículos, pasos de reserva, retención, Realtime y checkout sandbox. [Backlog A](.agents/tasks/01-owner-a-auth-citizen-booking.md) |
+| B · Manuel Polo | `src/features/{inspections,certificates,history}/`, `src/app/verificar/`. `/inspector`, `/ciudadano/{historial,inspecciones,certificados}`. | CU-05–07/10 · RF-INS-01 · RF-CER-01/02 · NT-002-2019 · PA-05–07/10 | `citas`, `catalogos`, `inspecciones`, `vehiculos/{id}/historial`, `certificados` | Inspección táctil, matriz de defectos y cierre, historial/reinspección, PDF firmado y QR público. [Backlog B](.agents/tasks/02-owner-b-inspector-cert-qr.md) |
+| C · Engels Vicioso | `src/components/ui/`, `src/core/`, `src/features/{admin,dashboards,audit,chatbot}/`. Conserva `src/features/assistance/`. Shell, Auth/RBAC transversal, `/admin`, `/ciudadano/soporte`. | CU-08/09/11–13 · RF-DAS-01–03 · RF-CHAT-01/02 · RAE-01/02 · RS-03 · IS-05 · PA-08/09/11–13 | `usuarios`, `roles`, `permisos`, `centros`, `citas/{id}/inspector`, `configuracion/reglas-inspeccion`, `reportes`, `auditorias`, `asistencia` | Centrado, sidebar y proporciones, acceso, centros/rampas/M, métricas, alertas, auditoría y drawer de asistencia. [Backlog C](.agents/tasks/03-owner-c-admin-analytics-chatbot.md) |
 
-## Vertical Slice Implementation Standard
-
-Mantén rutas delgadas, Server Components por defecto, fronteras Client explícitas y código/pruebas por caso. Usa exclusivamente los primitivos de `src/components/ui/` para botones, campos, tablas, modales, badges y tarjetas. Si falta capacidad, extiende primero el primitivo con prueba co-localizada. Consulta y registra Stitch antes de cambiar pantallas. La API comprueba roles, propiedad, asignación, centro y permisos. Los secretos quedan en servidor.
-
-## Testing & CI Definition of Done
-
-Por feature o fix, agrega Vitest/RTL y actualiza Playwright para flujos críticos (PA-01–13). Exige `tsc --noEmit`, `eslint --max-warnings=0`, `test:unit` y `build` limpios. Ejecuta generación de tipos de Next antes de TypeScript.
-
-## Git & Pull Request Workflow
-
-Prohíbe editar o hacer push directo a `main`. Usa `feat/{owner}-{slice}`, `fix/{owner}-{issue}` y `chore/{scope}`. Revisa A → B → C → A. Usa la [plantilla de PR](.github/PULL_REQUEST_TEMPLATE.md) con RF, CU y PA.
+A coordina con C para cambios de sesión, guards o primitivos. B coordina con C para asignación de inspector y vigencia de M, y con A para enlazar historial/reinspección desde el portal ciudadano.
 
 ## Índice de .agents/
 
@@ -40,13 +35,16 @@ Prohíbe editar o hacer push directo a `main`. Usa `feat/{owner}-{slice}`, `fix/
 - [Contrato HTTP](.agents/API_CONTRACT.md)
 - [Invariantes y handoff del backend](.agents/BACKEND_CONTEXT_TRANSFER.md)
 - [Sistema de diseño](.agents/DESIGN.md)
+- Perfiles en [agents/](.agents/agents/) · [A](.agents/agents/owner-a-citizen-booking.md) · [B](.agents/agents/owner-b-inspector-cert.md) · [C](.agents/agents/owner-c-admin-core-ui.md) · [Auditor Stitch](.agents/agents/ui-stitch-auditor.md)
+- Memorias en [memories/](.agents/memories/) · [Dominio](.agents/memories/domain-invariants-srs-backend.md) · [Trazabilidad CU/RF/PA](.agents/memories/traceability-matrix.md) · [Auditoría Stitch](.agents/memories/ui-stitch-drift-audit.md)
+- Tareas en [tasks/](.agents/tasks/) · [Shell y primitivos](.agents/tasks/00-shell-sidebar-ui-proportions.md) · [QA](.agents/tasks/99-qa-pa-e2e-matrix.md)
 - [Proyecto Stitch 11913831292782401288](https://stitch.google.com/projects/11913831292782401288?pli=1)
 
-### Skills
+### [Skills](.agents/skills/)
 
 1. [UI y Design System](.agents/skills/ui-design-system.md)
 2. [Flujo Stitch MCP](.agents/skills/stitch-mcp-workflow.md)
-3. [Arquitectura por slice](.agents/skills/feature-slices-architecture.md)
+3. [Arquitectura modular por feature](.agents/skills/feature-slices-architecture.md)
 4. [API y contratos Zod](.agents/skills/api-zod-contracts.md)
 5. [RBAC, seguridad y zona horaria](.agents/skills/rbac-security-timezone.md)
 6. [Pruebas y CI](.agents/skills/testing-e2e-ci.md)
