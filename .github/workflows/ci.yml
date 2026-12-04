@@ -46,6 +46,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e-fullstack:
+    name: e2e-fullstack (${{ matrix.project }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
