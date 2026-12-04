@@ -1,6 +1,6 @@
 # AutoCheck API · contrato para `autocheck-fe`
 
-SRS 1.1 · extracción estática del workspace · 23/11/2026. Base local `http://localhost:5004` o `https://localhost:7062` con perfil HTTPS; producción `https://<host-configurado>`. Rutas de negocio bajo `/api` sin versión en URL. `v1` identifica el documento OpenAPI.
+SRS aprobado 1.1 · extracción del 23/11/2026 y reconciliación documental del 03/12/2026. Base local `http://localhost:5004` o `https://localhost:7062` con perfil HTTPS; producción `https://<host-configurado>`. Rutas de negocio bajo `/api` sin versión en URL. `v1` identifica el documento OpenAPI. El [handoff](BACKEND_CONTEXT_TRANSFER.md#paridad-con-srs-y-arquitectura) registra diferencias y precedencia de fuentes.
 
 - **Wire** JSON UTF-8 camelCase; nombres de entrada no distinguen mayúsculas. UUID como cadenas y estados como literales sensibles a mayúsculas. Las propiedades nulas de salida viajan como `null`. Instantes ISO 8601 en UTC, admitir `Z` y `+00:00`; días `YYYY-MM-DD` y horarios locales en `America/Santo_Domingo`. Longitudes de cadenas en UTF-16. Cuerpo JSON usa `Content-Type: application/json`; límite Kestrel 128 KiB. `204` sin cuerpo. Los cuerpos de las cinco rutas públicas de identidad y el alta de vehículo rechazan campos adicionales. Las rutas con `{id}`/`{rampaId}` restringen formato UUID.
 - **HTTP** CORS por `AllowedOrigins` (por defecto `http://localhost:3000`), cualquier método/header, sin credenciales CORS ni headers de respuesta expuestos explícitamente. `Location`, `Retry-After` y `Content-Disposition` pueden no ser legibles desde JS de otro origen. `/api` agrega `Cache-Control: no-store` y `Pragma: no-cache`.
@@ -604,8 +604,30 @@ En 200, `codigo` puede ser `OK`, `INFORMACION_INSUFICIENTE` o `FUERA_DE_ALCANCE`
 
 ## Realtime, webhook y alcance
 
-- **Supabase Broadcast** `disponibilidad:<centroId>`, evento `actualizada`, payload `{centroId: UUID}`. Se encola con mutaciones de disponibilidad y limpieza de expiraciones. Invalidación eventual, con posibles duplicados/retrasos. Consultar REST al recibir, al reconectar y al vencer el plazo mostrado. Polling acotado como respaldo. No publica filas, estados individuales, pagos ni identidades. El productor está implementado; la configuración del proyecto desplegado queda sin verificar. La clave privada de publicación permanece en servidor.
+- **Supabase Broadcast · IC-03** Tópico público `disponibilidad:<centroId>`, evento `actualizada`, payload exacto `{ "centroId": "<UUID>" }`. El outbox se escribe en la transacción de adquisición, confirmación/liberación, abandono, cancelación, limpieza de expiradas y cambios de disponibilidad en centro/rampa/horario. La creación de un centro vacío carece de invalidación. El dispatcher publica tras commit mediante el adaptador servidor y reintenta fallos transitorios. La trama puede retrasarse, repetirse o faltar; solo indica que corresponde revalidar REST. El material de publicación queda en servidor. Canal privado requiere coordinar el emisor y el consumidor, más autorización Realtime. El [handoff](BACKEND_CONTEXT_TRANSFER.md#verificación-del-traspaso) delimita qué se reprodujo.
 - El webhook Sandbox es la única entrada HTTP de eventos de negocio. Correo, firma y proyección de inspección operan en segundo plano y carecen de contrato push al cliente.
 - Los PDF nuevos apuntan a `<frontend>/verificar/{id}?hash=…` cuando se configura `Certificates__FrontendBaseUrl` en el API. Si la variable está ausente, usan `Certificates__PublicBaseUrl` para abrir directamente `/api/certificados/{id}/verificacion?hash=…`. La vista pública conserva el ID y el hash al consultar ese endpoint sin sesión. Los PDF ya emitidos conservan sus bytes y su QR original. La activación no requiere migraciones.
-- `[PENDIENTE_EN_BACKEND]` No se encontró bandeja HTTP para notificaciones, exportación de reportes, pasarela real, edición libre de catálogos RBAC ni operaciones separadas para crear/confirmar cita o reagendar. Las fichas reflejan las alternativas académicas implementadas. El PDF SRS del equipo no está en el workspace; el alcance pendiente se infiere de los flujos documentados.
-- Fuentes locales `AutoCheck.Api/Program.cs`, `AutoCheck.Api/Features/**`, `AutoCheck.Api/Infrastructure/{Http,Security,Time,Integrations}`, `docs/endpoints.md` y `docs/implementation.md`. Inventario comprobado: 57 operaciones de negocio, dos rutas de salud y los dos montajes condicionales de documentación. Los proveedores y el despliegue requieren validación por separado.
+- `[PENDIENTE_EN_BACKEND]` Bandeja HTTP de notificaciones, exportación de reportes, pasarela real, edición libre de catálogos RBAC y rutas separadas de creación/confirmación o reagendamiento. IS-04 usa correo asíncrono; IS-03 especifica sandbox. Gestionar acceso usa `PATCH /api/usuarios/{id}/acceso`. Crear/confirmar cita usa el flujo de pago y reagendar compone cancelación y nueva reserva. La marca indica capacidad indisponible, con independencia de su presencia en un mockup.
+
+El payload de `actualizada` dentro del sobre de Supabase sigue este esquema.
+
+```json
+{
+  "type": "object",
+  "required": ["centroId"],
+  "properties": { "centroId": { "type": "string", "format": "uuid" } },
+  "additionalProperties": false
+}
+```
+
+## Notas de reconciliación del wire
+
+| Área | Lectura para el frontend |
+| --- | --- |
+| Reserva · RF-CIT-01–03 | El `201` inicial de `POST /api/pagos/intentos` devuelve `RETENIDO`, IDs, `expiraUtc`, `monto` y `moneda`; el GET distingue `PENDIENTE` y contiene `citaId`, `reversionId` y `siguienteAccion` anulables. Ante `409 BLOQUE_NO_DISPONIBLE` reconsultar y elegir otro horario. `409 IDEMPOTENCIA_CONFLICTO` compara el cuerpo. `503 SERVICIO_NO_DISPONIBLE` de dependencia puede dejar resultado incierto; en tal caso repetir con la clave y el cuerpo originales. |
+| DEC-LIFECYCLE-01 | DTO de usuario/vehículo incluye `version` Int64 y `archivadoUtc`. GET acceso devuelve `usuarioId`; PATCH acceso devuelve `id`. PATCH acepta la versión omitida por compatibilidad, DELETE exige versión en query. El historial usa `Page<Historial>`, `resultado` y cursor, conforme a DEC-LIFECYCLE-01/V07 aun cuando la tabla anterior de Sección C muestra solo `items`. |
+| Defectos V1 | Entradas requieren `categoria` y `subcategoria` por `nombre` de catálogo; respuesta histórica acepta referencias `null`. `versionEsperada` admite cero. El backend devuelve 400 para cierre con legado incompleto. |
+| PDF y QR | DEC-LIFECYCLE-01 C04 incluye 503 de dependencia aunque la tabla corta de `endpoints.md` para PDF lo omita. C05 y el contrato QR v1.3 usan cuatro campos públicos, con 404/409 para ausencia/integridad. |
+| Asistencia | Usar los tres campos de `Asistencia` incluso para error HTTP de la aplicación. La UI aplica contingencia local ante aborto/red; la distingue de un 503 recibido. |
+
+Inventario de 57 operaciones de negocio, dos rutas de salud y dos montajes condicionales de documentación. Las fichas tipadas alimentan el generador. Cualquier edición de este archivo cambia su huella de procedencia y requiere sincronizar el derivado para que pase `contract:check`.
