@@ -51,6 +51,8 @@ test("PA-08 a–d filtra días dominicanos y ventanas de 21 con desempate y deno
   await expect(page.getByText(/Última actualización:/).first()).toContainText("Santo Domingo");
   await page.getByRole("link", { name: "Ver alertas" }).click();
   const table = page.getByRole("table", { name: "Ventanas con alerta" });
+  const noAlerts = page.getByRole("region", { name: "Ventanas con alerta", exact: true })
+    .getByRole("status").filter({ hasText: "No hay alertas para este periodo." });
   await expect(table.getByText("20 de 21")).toHaveCount(2);
   await expect(table.getByText(/95[.,]24/)).toHaveCount(2);
   await expect(page.getByText("La alerta por sí sola no prueba fraude.", { exact: false })).toBeVisible();
@@ -68,9 +70,9 @@ test("PA-08 a–d filtra días dominicanos y ventanas de 21 con desempate y deno
 
   await page.goto(report + "&vista=alertas&inspectorId=" + id(22));
   await expect(table).toHaveCount(0);
-  await expect(page.getByText("No hay alertas para este periodo.")).toBeVisible();
+  await expect(noAlerts).toBeVisible();
   await page.goto(report + "&vista=alertas&inspectorId=" + id(24));
-  await expect(page.getByText("No hay alertas para este periodo.")).toBeVisible();
+  await expect(noAlerts).toBeVisible();
   await page.goto(report + "&vista=alertas&inspectorId=" + id(23));
   await expect(table.getByText("21 de 21")).toBeVisible();
   await expect(table.getByText(/100\s*%/)).toBeVisible();
