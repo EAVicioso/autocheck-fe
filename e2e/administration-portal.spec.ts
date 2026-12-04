@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { authorize, awaitPayment, createVehicle, endpoint, freeSlot, futureSlot, idem, loginPage, startPayment } from "./fixtures/fullstack";
 import { actors, ids } from "./fixtures/srs";
+import type { Bloque, Centro, Pago, Rampa } from "../src/shared/api/contract.generated";
+import { dominicanDay } from "../src/shared/dates/dominican";
 
 test.use({ actionTimeout: 12000 });
 
@@ -62,4 +64,62 @@ test("admin asigna cita e inspector encuentra el vehículo por referencia", asyn
   const assigned = page.getByRole("listitem").filter({ hasText: payment.citaId! });
   await assigned.getByRole("link", { name: "Consultar vehículo" }).click();
   await expect(page.getByRole("heading", { name: vehicle.matricula, exact: true })).toBeVisible();
+});
+
+test("PA-12 admite dos reservas simultáneas y preserva retenciones y citas confirmadas", async ({ request }) => {
+  const admin = await authorize(request, "admin");
+  const citizen = await authorize(request, "citizen");
+  const info = { nombre: "Capacidad " + randomUUID(), direccion: "Santo Domingo", activo: true };
+  const creation = await request.post(endpoint("/api/centros"), { headers: admin, data: info });
+  expect(creation.status()).toBe(201);
+  const center: Centro = await creation.json();
+  const path = endpoint("/api/centros/" + center.id);
+  const ramps = await Promise.all(["Primera", "Segunda"].map(async (nombre) => {
+    const created = await request.post(path + "/rampas", { headers: admin, data: { nombre, activa: true } });
+    expect(created.status()).toBe(201);
+    return created.json() as Promise<Rampa>;
+  }));
+
+  const date = dominicanDay(new Date(futureSlot(0)));
+  const availability = path + "/disponibilidad?fecha=" + date;
+  const dia = new Date(date + "T12:00:00Z").getUTCDay();
+  const schedule = await request.put(path + "/horarios", {
+    headers: admin, data: { horarios: [{ dia, aperturaMinutos: 480, cierreMinutos: 1020 }] },
+  });
+  expect(schedule.status()).toBe(200);
+  const available = await request.get(availability, { headers: citizen });
+  expect(available.status()).toBe(200);
+  const { bloques }: { bloques: Bloque[] } = await available.json();
+  const simultaneous = bloques.filter(({ inicioUtc }) => inicioUtc === bloques[0]?.inicioUtc);
+  expect(simultaneous.map(({ rampaId }) => rampaId).sort()).toEqual(ramps.map(({ id }) => id).sort());
+  const vehicles = await Promise.all(ramps.map(() => createVehicle(request, citizen)));
+  const payments = await Promise.all(ramps.map(async (ramp, index) => {
+    const attempt = await request.post(endpoint("/api/pagos/intentos"), { headers: idem(citizen), data: {
+      vehiculoId: vehicles[index].id, centroId: center.id, rampaId: ramp.id, inicioUtc: simultaneous[0].inicioUtc, demoraSegundos: 8,
+    } });
+    expect(attempt.status()).toBe(201);
+    return attempt.json() as Promise<Pick<Pago, "intentoId" | "estado">>;
+  }));
+  expect(payments.map(({ estado }) => estado)).toEqual(["RETENIDO", "RETENIDO"]);
+  const rampConflict = await request.patch(path + "/rampas/" + ramps[0].id, {
+    headers: admin, data: { nombre: ramps[0].nombre, activa: false },
+  });
+  expect(rampConflict.status()).toBe(409);
+  expect(await rampConflict.json()).toMatchObject({ codigo: "RAMPA_CON_COMPROMISOS" });
+
+  const confirmed = await Promise.all(payments.map(({ intentoId }) => awaitPayment(request, citizen, intentoId)));
+  expect(new Set(confirmed.map(({ citaId }) => citaId)).size).toBe(2);
+  const forbidden = await request.patch(path, { headers: citizen, data: { ...info, activo: false } });
+  expect(forbidden.status()).toBe(403);
+  const centerConflict = await request.patch(path, { headers: admin, data: { ...info, activo: false } });
+  expect(centerConflict.status()).toBe(409);
+  expect(await centerConflict.json()).toMatchObject({ codigo: "CENTRO_CON_COMPROMISOS" });
+  const scheduleConflict = await request.put(path + "/horarios", { headers: admin, data: { horarios: [] } });
+  expect(scheduleConflict.status()).toBe(409);
+  expect(await scheduleConflict.json()).toMatchObject({ codigo: "HORARIO_CON_COMPROMISOS" });
+  for (const { citaId } of confirmed) {
+    const appointment = await request.get(endpoint("/api/citas/" + citaId), { headers: citizen });
+    expect(appointment.status()).toBe(200);
+    expect(await appointment.json()).toMatchObject({ estado: "CONFIRMADA" });
+  }
 });

@@ -11,14 +11,20 @@ const centers = new Map([[reportIds.center, { centro: {
   id: reportIds.center, nombre: "Centro de aceptación", direccion: "Santo Domingo", activo: true,
 }, rampas: [{ id: reportIds.rampA, centroId: reportIds.center, nombre: "Rampa con retención", activa: true }],
 horarios: [{ dia: 1, aperturaMinutos: 480, cierreMinutos: 1020 }] }]]);
-const target = { id: reportIds.inspector, correo: "manuela@example.invalid", nombre: "Manuela Prueba", celular: "",
+export const managedUser = { id: reportIds.inspector, correo: "manuela@example.invalid", nombre: "Manuela Prueba", celular: "",
   rol: "Ciudadano", permisos: [], centroId: null, activo: true, version: 1, archivadoUtc: null };
+const target = managedUser;
 const rules = [{ id: randomUUID(), version: "inicial", m: 3, vigenciaUtc: "2026-11-25T04:00:00.000Z" }];
 const events = [{
   id: randomUUID(), actorId: null, fechaUtc: "2026-11-26T04:00:00.000Z", operacion: "Consultar",
   entidad: "Inspeccion", resultado: "OK", correlacion: "corr-fixture-01", ip: "127.0.0.1",
-  anterior: { valor: "fixture-only-snapshot" }, nuevo: null,
+  anterior: { contrasena: "fixture-only-snapshot" }, nuevo: { clave: "fixture-only-key" },
 }];
+const opaqueCursor = "fixture/next+=";
+events.push(...Array.from({ length: 21 }, (_, index) => ({
+  ...events[0], id: randomUUID(), fechaUtc: new Date(Date.UTC(2026, 10, 24, 20, index)).toISOString(),
+  correlacion: "corr-page-" + index,
+})));
 
 function appendEvent(actor, operacion, entidad, anterior, nuevo) {
   events.unshift({ id: randomUUID(), actorId: actor.id, fechaUtc: new Date().toISOString(), operacion, entidad,
@@ -40,14 +46,30 @@ export async function sectionC(request, url, actor, readJson) {
     if (!admin("auditoria.consultar") || !withinCenter(query.get("centroId"))) return denied();
     return ok(route.endsWith("inspecciones") ? metrics(query) : alerts(query));
   }
-  if (route === "GET /api/auditorias") {
+  if (url.pathname.startsWith("/api/auditorias")) {
     if (!admin("auditoria.consultar") || actor.centroId !== null) return denied();
+    if (route === "GET /api/auditorias/" + id) {
+      const event = events.find((event) => event.id === id);
+      return event ? ok(event) : problem(404, "RECURSO_NO_ENCONTRADO");
+    }
+    if (route !== "GET /api/auditorias") return problem(405, "SOLICITUD_RECHAZADA");
+    const cursor = query.get("cursor");
+    if (cursor && cursor !== opaqueCursor) return problem(400, "CURSOR_INVALIDO");
     const items = events.filter((event) => (!query.get("operacion") || event.operacion === query.get("operacion"))
       && (!query.get("entidad") || event.entidad === query.get("entidad"))
       && (!query.get("actorId") || event.actorId === query.get("actorId"))
       && (!query.get("desdeUtc") || event.fechaUtc >= query.get("desdeUtc"))
-      && (!query.get("hastaUtc") || Date.parse(event.fechaUtc) <= Date.parse(query.get("hastaUtc"))));
-    return ok({ items, pagina: 1, siguienteCursor: null });
+      && (!query.get("hastaUtc") || Date.parse(event.fechaUtc) <= Date.parse(query.get("hastaUtc"))))
+      .sort((left, right) => right.fechaUtc.localeCompare(left.fechaUtc) || right.id.localeCompare(left.id));
+    const size = Number(query.get("tamano") ?? 20);
+    const start = cursor ? size : 0;
+    return ok({ items: items.slice(start, start + size), pagina: cursor ? null : 1,
+      siguienteCursor: items.length > start + size ? opaqueCursor : null });
+  }
+  if (route === "GET /api/roles" || route === "GET /api/permisos") {
+    if (!admin("usuarios.gestionar")) return denied();
+    const values = route.endsWith("roles") ? ["Ciudadano", "Inspector", "Administrador"] : personas["owner-c@example.invalid"].permisos;
+    return ok({ items: values.map((codigo) => ({ codigo })) });
   }
   if (url.pathname.startsWith("/api/usuarios")) {
     if (!admin("usuarios.gestionar")) return denied();
@@ -111,7 +133,11 @@ export async function sectionC(request, url, actor, readJson) {
       return ok(body);
     }
   }
-  if (route === "GET /api/configuracion/reglas-inspeccion") return ok({ items: rules });
+  if (route === "GET /api/configuracion/reglas-inspeccion") {
+    const size = Number(query.get("tamano") ?? 20);
+    const start = (Number(query.get("pagina") ?? 1) - 1) * size;
+    return ok({ items: rules.slice(start, start + size) });
+  }
   if (route === "POST /api/configuracion/reglas-inspeccion") {
     if (!admin("reglas.gestionar") || actor.centroId !== null) return denied();
     const body = await readJson(request);
