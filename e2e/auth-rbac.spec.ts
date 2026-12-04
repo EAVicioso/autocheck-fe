@@ -25,7 +25,7 @@ test("PA-11 rechaza al ciudadano en entradas directas y navegaciones App Router"
     await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
     await page.goto("/ciudadano");
     await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Consulta" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir asistencia" })).toBeVisible();
     await page.waitForFunction(() => typeof (window as NextTestWindow).next?.router?.push === "function");
     const response = page.waitForResponse((res) => new URL(res.url()).pathname === path && res.request().headers().rsc === "1");
     await page.evaluate((href) => {

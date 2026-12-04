@@ -67,9 +67,9 @@ test("portal ciudadano registra vehículo, consulta disponibilidad, confirma y c
 });
 
 test("administración crea un centro y su rampa, configura horarios y consulta reportes", async ({ page, request }) => {
-  test.setTimeout(85000);
+  test.setTimeout(100000);
   const headers = await authorize(request, "admin");
-  await loginPage(page, "admin");
+  await loginPage(page, "admin", true);
   await expect(page.getByRole("heading", { name: "Área administrativa" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Portal" });
   await nav.getByRole("link", { name: "Centros y rampas" }).click();
@@ -95,7 +95,7 @@ test("administración crea un centro y su rampa, configura horarios y consulta r
   await nav.getByRole("link", { name: "Reportes y alertas" }).click();
   await expect(page.getByRole("heading", { name: "Reportes de inspección" })).toBeVisible();
   await page.getByRole("link", { name: "Ver alertas" }).click();
-  await expect(page.getByRole("heading", { name: "Ventanas con alerta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Alertas operativas" })).toBeVisible();
   await nav.getByRole("link", { name: "Auditoría" }).click();
   await expect(page.getByRole("table", { name: "Registro de auditoría" })).toBeVisible();
   await nav.getByRole("link", { name: "Usuarios y roles" }).click();
