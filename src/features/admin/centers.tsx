@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Building2, Plus } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AdminForm } from "./forms";
-import { ActionLink, Button, Checkbox, Input } from "@/components/ui/controls";
+import { ActionLink, Button, Checkbox, Input, LabeledControl } from "@/components/ui/controls";
 import { AlertBanner, EmptyState } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
 import { Pager, RecordTable } from "@/components/ui/records";
@@ -11,9 +11,9 @@ import { pageIndex, pageSize, uuid } from "@/shared/forms/portal-input";
 import type { Centro, Rampa } from "@/shared/api/contract.generated";
 import { adminAccess } from "./access";
 import { saveCenter, saveRamp, saveSchedule } from "./actions";
+import { weekdays } from "./validation";
 
 const path = "/admin/centros";
-const weekdays = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 type Search = Record<string, string | string[] | undefined>;
 
 export async function Centers({ search }: { search: Search }) {
@@ -42,8 +42,8 @@ export async function Centers({ search }: { search: Search }) {
 
 function CenterFields({ center }: { center?: Centro }) {
   return <>
-    <label className="block space-y-1"><span>Nombre del centro</span><Input name="nombre" required maxLength={120} defaultValue={center?.nombre} /></label>
-    <label className="block space-y-1"><span>Dirección</span><Input name="direccion" required maxLength={300} defaultValue={center?.direccion} /></label>
+    <LabeledControl label="Nombre del centro"><Input name="nombre" required maxLength={120} defaultValue={center?.nombre} /></LabeledControl>
+    <LabeledControl label="Dirección"><Input name="direccion" required maxLength={300} defaultValue={center?.direccion} /></LabeledControl>
     <Checkbox name="activo" label="Centro activo" defaultChecked={center?.activo ?? true} />
   </>;
 }
@@ -56,7 +56,7 @@ export async function NewCenter() {
 
 function RampEditor({ center, ramp }: { center: string; ramp?: Rampa }) {
   return <AdminForm action={saveRamp.bind(null, center, ramp?.id ?? null)} label={ramp ? "Guardar rampa" : "Agregar rampa"}>
-    <label className="block space-y-1"><span>Nombre de rampa</span><Input name="nombre" required maxLength={80} defaultValue={ramp?.nombre} /></label>
+    <LabeledControl label="Nombre de rampa"><Input name="nombre" required maxLength={80} defaultValue={ramp?.nombre} /></LabeledControl>
     <Checkbox name="activa" label="Rampa activa" defaultChecked={ramp?.activa ?? true} />
   </AdminForm>;
 }
@@ -81,7 +81,7 @@ export async function CenterDetails({ id, saved }: { id: string; saved: boolean 
         <p className="text-sm text-muted">{centro.id}</p>
         <AdminForm action={saveCenter.bind(null, id)} label="Guardar centro">
           <CenterFields center={centro} />
-          <p className="text-sm text-muted">Desactivar el centro impide nuevas reservas. Las citas vigentes pueden bloquear el cambio.</p>
+          <p className="text-sm text-muted">Desactivar el centro impide nuevas reservas. Las citas confirmadas y las retenciones vigentes pueden bloquear el cambio.</p>
         </AdminForm>
       </Card>
       <Card className="space-y-4">

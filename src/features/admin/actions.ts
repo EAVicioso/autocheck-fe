@@ -108,9 +108,10 @@ export async function updateAccess(id: string, version: Version | undefined, _st
   const admin = await adminAccess("usuarios.gestionar");
   const role = roleSchema.safeParse(form.get("rol"));
   const grants = z.array(z.enum(permissions)).safeParse(form.getAll("permiso"));
-  const center = form.get("centroId") || admin?.centroId || null;
+  const center = admin?.centroId ?? (form.get("centroId") || null);
   if (!admin || id === admin.id || !role.success || !grants.success || !uuid.safeParse(id).success
-    || (center !== null && !uuid.safeParse(center).success) || (role.data === "Inspector" && !center)) return invalidWorkspace;
+    || (center !== null && !uuid.safeParse(center).success) || (role.data === "Inspector" && !center)
+    || (admin.centroId !== null && role.data === "Administrador")) return invalidWorkspace;
   const result = await portalRequest("PATCH /api/usuarios/{id}/acceso", { params: { id },
     body: { rol: role.data, permisos: role.data === "Administrador" ? grants.data : [],
       centroId: center as string | null, activo: form.get("activo") === "on", version },
