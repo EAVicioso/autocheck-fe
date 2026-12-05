@@ -48,21 +48,27 @@ jobs:
           if-no-files-found: ignore
 
   e2e-fullstack:
-    name: e2e-fullstack (${{ matrix.project }})
+    name: e2e-fullstack (${{ matrix.project }}, ${{ matrix.shard }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Cada proyecto usa su propia API y cuota de autenticación por IP.
+    # Cada job usa su propia API y cuota de autenticación por IP.
     strategy:
       fail-fast: false
       matrix:
         include:
           - project: desktop-chromium
             browser: chromium
+            shard: 1/2
+          - project: desktop-chromium
+            browser: chromium
+            shard: 2/2
           - project: mobile-webkit
             browser: webkit
+            shard: 1/1
           - project: inspector-tablet-touch
             browser: chromium
+            shard: 1/1
     env:
       AUTOCHECK_E2E_FULLSTACK: "1"
     steps:
@@ -70,7 +76,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: EAVicioso/autocheck-api
-          ref: 1cf7d180e3eff9522ed0ef0e35f8b4c873fc2f3c
+          ref: 79c1da878027e2b56e018afec1dd9592db8f983c
           path: .ci/autocheck-api
           token: ${{ secrets.AUTOCHECK_API_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -87,11 +93,13 @@ jobs:
           timeout --kill-after=15s 6m npx playwright install --with-deps "$PLAYWRIGHT_BROWSER" ||
             timeout --kill-after=15s 6m npx playwright install --with-deps "$PLAYWRIGHT_BROWSER"
       - name: Start API, providers and frontend
+        env:
+          AUTOCHECK_API_CHECKOUT: ./.ci/autocheck-api
         run: |
           docker compose -f docker-compose.e2e.yml up --build -d
           curl --fail --retry 60 --retry-all-errors --retry-delay 2 http://127.0.0.1:3401/health/ready
           curl --insecure --fail --retry 60 --retry-all-errors --retry-delay 2 https://127.0.0.1:3400/
-      - run: npx playwright test --project=${{ matrix.project }}
+      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       - name: Collect Compose diagnostics
         if: failure()
         run: |
@@ -101,12 +109,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: compose-diagnostics-${{ matrix.project }}
+          name: compose-diagnostics-${{ matrix.project }}-${{ strategy.job-index }}
           path: ci-diagnostics/
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: playwright-report/
           if-no-files-found: ignore
       - name: Remove ephemeral stack

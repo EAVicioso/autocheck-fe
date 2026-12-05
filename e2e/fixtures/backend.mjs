@@ -78,7 +78,11 @@ const server = createServer(async (request, response) => {
       return json(response, 200, { refreshes: actor.refreshes, activity: actor.activity, revoked: actor.revoked });
     }
     if (route === "POST /api/auth/registro") {
-      await readJson(request);
+      const { cedula } = await readJson(request);
+      if (typeof cedula !== "string" || cedula.length !== 13 || !/^[0-9]{3}-[0-9]{7}-[0-9]$/.test(cedula)) {
+        return json(response, 400, { status: 400, codigo: "SOLICITUD_INVALIDA", traceId: "fixture",
+          errors: { Cedula: ["Escribe la cédula con el formato XXX-XXXXXXX-X."] } }, "application/problem+json");
+      }
       return json(response, 201, { usuarioId: randomUUID(), estado: "PENDIENTE_CONFIRMACION" });
     }
     if (route === "POST /api/auth/recuperacion") {
@@ -153,7 +157,7 @@ const server = createServer(async (request, response) => {
     }
     if (unusable) return problem(response, 401, "SESION_EXPIRADA");
     if (route === "GET /api/usuarios/me") return actor.profileUnavailable
-      ? problem(response, 503, "SERVICIO_NO_DISPONIBLE") : json(response, 200, actor.user);
+      ? problem(response, 503, "SERVICIO_NO_DISPONIBLE") : json(response, 200, { cedula: null, ...actor.user });
     if (route === "POST /api/auth/actividad") {
       actor.activity++;
       actor.inactiveMs = 0;

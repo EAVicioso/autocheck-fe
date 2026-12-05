@@ -1,0 +1,7 @@
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+CREATE SCHEMA _realtime;
+CREATE SCHEMA realtime;
+CREATE ROLE dashboard_user NOLOGIN;
+CREATE ROLE supabase_admin NOLOGIN;

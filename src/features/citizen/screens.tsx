@@ -74,14 +74,15 @@ export async function ProfileScreen({ edit = false, saved = false }: { edit?: bo
     {saved && <AlertBanner>Perfil actualizado.</AlertBanner>}
     <Card className="max-w-2xl space-y-5">
       <div className="flex items-center gap-4">
-        <span className="grid size-14 place-items-center rounded-full bg-brand-tint"><UserRound aria-hidden /></span>
-        <div><h2 className="text-xl font-semibold">{user.nombre}</h2><p className="text-sm text-muted">{user.rol}</p></div>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-tint"><UserRound aria-hidden /></span>
+        <div className="min-w-0"><h2 className="wrap-anywhere text-xl font-semibold">{user.nombre}</h2><p className="text-sm text-muted">{user.rol}</p></div>
       </div>
       {edit ? <>
         <ProfileForm save={saveProfile.bind(null, user.version)} values={{ nombre: user.nombre, celular: user.celular }} />
-        <Link href={profilePath}>Volver al perfil</Link>
+        <ActionLink secondary href={profilePath}>Volver al perfil</ActionLink>
       </> : <dl className="grid gap-4 sm:grid-cols-2">
-        <div><dt className="text-sm text-muted">Correo electrónico</dt><dd>{user.correo}</dd></div>
+        <div><dt className="text-sm text-muted">Correo electrónico</dt><dd className="wrap-anywhere">{user.correo}</dd></div>
+        <div><dt className="text-sm text-muted">Cédula</dt><dd>{user.cedula ?? "Sin registrar"}</dd></div>
         <div><dt className="text-sm text-muted">Celular</dt><dd>{user.celular || "Sin registrar"}</dd></div>
       </dl>}
       {!edit && <div className="flex flex-wrap gap-3"><ActionLink href={profilePath + "/editar"}>Editar perfil</ActionLink>

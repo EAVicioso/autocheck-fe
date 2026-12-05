@@ -66,7 +66,8 @@ export async function Users({ search }: { search: Search }) {
         <details>
           <summary className="cursor-pointer"><span className="font-semibold">{user.nombre}</span> · {user.rol} · {user.activo ? "Activa" : "Inactiva"}</summary>
           <div className="space-y-3 pt-3">
-            <p className="text-sm text-muted">{user.correo}</p>
+            <p className="wrap-anywhere text-sm text-muted">{user.correo}</p>
+            <p className="text-sm">Cédula: {user.cedula ?? "Sin registrar"}</p>
             <Link className="underline" href={"/admin/usuarios/" + user.id}>Ver acceso detallado</Link>
             {user.id === admin.id ? <p>Otro administrador puede gestionar tu acceso.</p> : <UserEditor user={user}
               centers={centers?.ok ? centers.body.items : []} scope={admin.centroId}

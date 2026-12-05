@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { dominicanDay } from "../src/shared/dates/dominican";
 import { awaitPayment, authorize, createVehicle, endpoint, freeSlot, futureSlot, idem, startPayment } from "./fixtures/fullstack";
-import { actors, ids, limits } from "./fixtures/srs";
+import { actors, ids, limits, testCedula } from "./fixtures/srs";
 
 test("PA-03 / PA-04 / PA-12 seleccionar horario no retiene; pago crea retención idempotente", async ({ request }) => {
   const citizen = await authorize(request, "citizen");
@@ -32,7 +32,7 @@ test("PA-03 / PA-04 / PA-12 seleccionar horario no retiene; pago crea retención
 test("PA-03a dos titulares que compiten por la misma rampa obtienen un solo intento", async ({ request }) => {
   const first = await authorize(request, "citizen");
   const other = { correo: "competencia-" + randomUUID() + "@example.test", contrasena: actors.citizen.contrasena };
-  expect((await request.post(endpoint("/api/auth/registro"), { data: { ...other, nombre: "Ciudadano E2E" } })).status()).toBe(201);
+  expect((await request.post(endpoint("/api/auth/registro"), { data: { ...other, nombre: "Ciudadano E2E", cedula: testCedula() } })).status()).toBe(201);
   const login = await request.post(endpoint("/api/auth/login"), { data: other });
   expect(login.status()).toBe(200);
   const { accessToken } = await login.json();

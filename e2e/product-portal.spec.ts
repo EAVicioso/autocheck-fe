@@ -13,7 +13,7 @@ test("portal ciudadano registra vehículo, consulta disponibilidad, confirma y c
   const day = dominicanDay(start);
   const suffix = randomUUID().slice(0, 8).toUpperCase();
   const plate = "WEB-" + suffix;
-  await loginPage(page, "citizen");
+  await loginPage(page, "citizen", true);
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
   await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Mis vehículos" }).click();
   await page.getByRole("link", { name: "Registrar vehículo" }).click();

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { authorize, awaitPayment, createVehicle, endpoint, freeSlot, futureSlot, idem, loginPage, startPayment } from "./fixtures/fullstack";
-import { actors, ids } from "./fixtures/srs";
+import { actors, ids, testCedula } from "./fixtures/srs";
 import type { Bloque, Centro, Pago, Rampa } from "../src/shared/api/contract.generated";
 import { dominicanDay } from "../src/shared/dates/dominican";
 
@@ -12,11 +12,16 @@ test("admin cambia el acceso de una cuenta de prueba", async ({ page, request })
   const unique = randomUUID().slice(0, 8);
   const name = "Cuenta acceso " + unique;
   const correo = "acceso-" + unique + "@example.test";
+  const cedula = testCedula();
   const created = await request.post(endpoint("/api/auth/registro"), {
-    data: { correo, nombre: name, contrasena: actors.citizen.contrasena },
+    data: { correo, nombre: name, contrasena: actors.citizen.contrasena, cedula },
   });
   expect(created.status()).toBe(201);
   const { usuarioId } = await created.json();
+  const userUrl = endpoint("/api/usuarios/" + usuarioId);
+  const detail = await request.get(userUrl, { headers: admin });
+  expect(detail.status()).toBe(200);
+  expect(await detail.json()).toHaveProperty("cedula", cedula);
   await loginPage(page, "admin");
   await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Usuarios y roles" }).click();
   await page.getByRole("combobox", { name: "Filtrar por rol" }).selectOption("Ciudadano");
@@ -34,12 +39,25 @@ test("admin cambia el acceso de una cuenta de prueba", async ({ page, request })
   }
   await entry.click();
   const form = page.locator("details[open]").filter({ hasText: name });
+  await expect(form.getByText("Cédula: " + cedula, { exact: true })).toBeVisible();
   await form.getByRole("checkbox", { name: "Cuenta activa" }).uncheck();
   await form.getByRole("button", { name: "Guardar acceso" }).click();
   await expect(page.getByRole("main").getByText("Acceso actualizado.", { exact: true }).filter({ visible: true })).toBeVisible();
   const result = await request.get(endpoint("/api/usuarios?activo=false&tamano=20"), { headers: admin });
   expect(result.status()).toBe(200);
-  expect((await result.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: usuarioId, activo: false })]));
+  expect((await result.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: usuarioId, activo: false, cedula })]));
+  const access = await request.get(userUrl + "/acceso", { headers: admin });
+  expect(access.status()).toBe(200);
+  const { rol, permisos, centroId, version, ...otherAccess } = await access.json();
+  expect(otherAccess).toMatchObject({ usuarioId, activo: false });
+  expect(otherAccess).not.toHaveProperty("cedula");
+  const mutation = await request.patch(userUrl + "/acceso", {
+    headers: admin, data: { rol, permisos, centroId, version, activo: true },
+  });
+  expect(mutation.status()).toBe(200);
+  const updated = await mutation.json();
+  expect(updated).toMatchObject({ id: usuarioId, activo: true });
+  expect(updated).not.toHaveProperty("cedula");
 });
 
 test("admin asigna cita e inspector encuentra el vehículo por referencia", async ({ page, request }) => {

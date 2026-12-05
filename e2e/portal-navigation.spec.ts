@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { actors } from "./fixtures/srs";
+import { actors, testCedula } from "./fixtures/srs";
 import { endpoint, loginPage } from "./fixtures/fullstack";
 
 test.use({ actionTimeout: 15000 });
@@ -8,7 +8,7 @@ test.use({ actionTimeout: 15000 });
 test("rechaza un enlace inválido y canjea una recuperación válida una sola vez", async ({ page, request }) => {
   const correo = "reset-" + randomUUID() + "@example.test";
   const contrasena = actors.citizen.contrasena;
-  const signup = await request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Cuenta para recuperación" } });
+  const signup = await request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Cuenta para recuperación", cedula: testCedula() } });
   expect(signup.status()).toBe(201);
   await page.goto("/recuperacion");
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
@@ -21,6 +21,7 @@ test("rechaza un enlace inválido y canjea una recuperación válida una sola ve
   await expect(page.getByRole("alert").filter({ hasText: /recuperación no es válido/ })).toBeVisible();
   const login = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena } });
   expect(login.status()).toBe(200);
+  const { accessToken } = await login.json();
 
   const token = "e2e-reset:" + correo;
   await page.goto("/restablecimiento?" + new URLSearchParams({ TokenHash: token }));
@@ -32,6 +33,10 @@ test("rechaza un enlace inválido y canjea una recuperación válida una sola ve
   })).status()).toBe(401);
   const updatedLogin = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena: nueva } });
   expect(updatedLogin.status()).toBe(200);
+  expect((await request.get(endpoint("/api/usuarios/me"), {
+    headers: { Authorization: "Bearer " + accessToken },
+  })).status()).toBe(401);
+  expect((await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena } })).status()).toBe(401);
 });
 
 test("el portal guarda un perfil ciudadano y mantiene navegación accesible en móvil", async ({ page, request }, info) => {
@@ -39,8 +44,9 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   const correo = "perfil-" + unique + "@example.test";
   const contrasena = actors.citizen.contrasena;
   const name = "Perfil web " + unique;
+  const cedula = testCedula();
   const signup = await request.post(endpoint("/api/auth/registro"), {
-    data: { correo, contrasena, nombre: name },
+    data: { correo, contrasena, nombre: name, cedula },
   });
   expect(signup.status()).toBe(201);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -71,6 +77,20 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   await expect(page.getByRole("main").getByText("Perfil actualizado.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("link", { name: "Volver al perfil" }).click();
   await expect(page.getByRole("main").getByText("8095550100", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(cedula, { exact: true }).filter({ visible: true })).toBeVisible();
+  const token = (await page.context().cookies()).find(({ name }) => name === "__Host-autocheck-access");
+  expect(token).toBeDefined();
+  const headers = { Authorization: "Bearer " + token!.value };
+  const profile = await request.get(endpoint("/api/usuarios/me"), { headers });
+  expect(profile.status()).toBe(200);
+  const { version } = await profile.json();
+  const mutation = await request.patch(endpoint("/api/usuarios/me"), {
+    headers, data: { nombre: name + " actualizado", celular: "8095550101", version },
+  });
+  expect(mutation.status()).toBe(200);
+  const updated = await mutation.json();
+  expect(updated).toMatchObject({ nombre: name + " actualizado", celular: "8095550101" });
+  expect(updated).not.toHaveProperty("cedula");
   await menu.click();
   await nav.getByRole("link", { name: "Mis certificados" }).click();
   await expect(page.getByRole("heading", { name: "Mis certificados" })).toBeVisible();
@@ -90,6 +110,7 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
 });
 
 test("comparación visual de los tres paneles conectados", async ({ page }, info) => {
+  test.setTimeout(100_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Verificar certificado", exact: true })).toBeVisible();
@@ -100,7 +121,7 @@ test("comparación visual de los tres paneles conectados", async ({ page }, info
     ["admin", "Área administrativa", 1366],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await loginPage(page, actor);
+    await loginPage(page, actor, true);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath(actor + ".png"), fullPage: true });
     await page.getByRole("button", { name: "Cerrar sesión" }).click();

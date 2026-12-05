@@ -10,10 +10,11 @@ const fixtureSessions = new Map<Actor, Session>();
 
 export function endpoint(path: string) { return upstream + path; }
 
-export async function loginPage(page: Page, actor: Actor, retryRateLimit = false) {
+export async function loginPage(page: Page, actor: Actor | { correo: string; contrasena: string }, retryRateLimit = false) {
+  const credentials = typeof actor === "string" ? actors[actor] : actor;
   await page.goto("/login");
-  await page.getByLabel("Correo electrónico").filter({ visible: true }).fill(actors[actor].correo);
-  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(actors[actor].contrasena);
+  await page.getByLabel("Correo electrónico").filter({ visible: true }).fill(credentials.correo);
+  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(credentials.contrasena);
   const login = () => page.getByRole("button", { name: "Iniciar sesión" }).click();
   if (!retryRateLimit) return login();
   const responsePromise = page.waitForResponse(response => new URL(response.url()).pathname === "/api/session/login");

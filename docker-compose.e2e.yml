@@ -32,6 +32,8 @@ services:
       POSTGRES_PASSWORD: e2e-only
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      - ./e2e/fixtures/realtime.sql:/docker-entrypoint-initdb.d/realtime.sql:ro
     ports:
       - "127.0.0.1:${AUTOCHECK_E2E_BACKEND_PORT:-3401}:8080"
     healthcheck:
@@ -39,6 +41,37 @@ services:
       interval: 2s
       timeout: 2s
       retries: 20
+
+  realtime:
+    image: public.ecr.aws/supabase/realtime:v2.177.1
+    hostname: realtime-dev.supabase-realtime
+    networks:
+      default:
+        aliases: [realtime-dev.supabase-realtime]
+    environment:
+      PORT: 4000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: e2e-only
+      DB_NAME: autocheck
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: supabaserealtime
+      API_JWT_SECRET: autocheck-realtime-fixture-key-only-32bytes
+      METRICS_JWT_SECRET: autocheck-realtime-fixture-key-only-32bytes
+      SECRET_KEY_BASE: autocheck-realtime-test-only-secret-key-base-not-for-production-use-123456
+      ERL_AFLAGS: -proto_dist inet_tcp
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlLWRlbW8iLCJleHAiOjQxMDI0NDQ4MDB9.R5kz4ddMwmcO0yKl57EKJ2Nu6x7CiIWTbqMBiBu41lk' http://localhost:4000/api/tenants/realtime-dev/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
   tls:
     image: node:26.13.0-bookworm
@@ -60,6 +93,9 @@ services:
   providers:
     image: node:26.13.0-bookworm
     command: ["node", "/fixtures/providers.mjs"]
+    environment:
+      AUTOCHECK_E2E_REALTIME_URL: ${AUTOCHECK_E2E_REALTIME_URL:-}
+      AUTOCHECK_E2E_REALTIME_SECRET_KEY: ${AUTOCHECK_E2E_REALTIME_SECRET_KEY:-}
     ports:
       - "127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}:3400"
     volumes:
@@ -71,6 +107,8 @@ services:
     depends_on:
       tls:
         condition: service_completed_successfully
+      realtime:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "require('net').connect(443, '127.0.0.1').on('connect', function () { this.end() }).on('error', () => process.exit(1))"]
       interval: 2s
@@ -121,6 +159,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.e2e
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${AUTOCHECK_E2E_REALTIME_URL:-https://127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}}
+        # Public JWT for the isolated Realtime container only.
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${AUTOCHECK_E2E_REALTIME_PUBLISHABLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlLWRlbW8iLCJleHAiOjQxMDI0NDQ4MDB9.R5kz4ddMwmcO0yKl57EKJ2Nu6x7CiIWTbqMBiBu41lk}
     environment:
       AUTOCHECK_API_URL: http://postgres:8080
       AUTOCHECK_APP_ORIGIN: https://127.0.0.1:${AUTOCHECK_E2E_FRONTEND_PORT:-3400}
