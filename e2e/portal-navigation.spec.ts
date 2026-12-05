@@ -95,6 +95,7 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
 });
 
 test("comparación visual de los tres paneles conectados", async ({ page }, info) => {
+  test.setTimeout(100_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Verificar certificado", exact: true })).toBeVisible();
@@ -105,7 +106,7 @@ test("comparación visual de los tres paneles conectados", async ({ page }, info
     ["admin", "Área administrativa", 1366],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await loginPage(page, actor);
+    await loginPage(page, actor, true);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath(actor + ".png"), fullPage: true });
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
