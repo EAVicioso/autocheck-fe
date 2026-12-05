@@ -53,7 +53,8 @@ export function UserAccess({ params }: { params: Promise<{ id: string }> }) {
     return <>
       <ButtonLink href={path}>Volver a usuarios</ButtonLink>
       <Card className="space-y-4">
-        <div><h2 className="text-lg font-semibold">{user.nombre}</h2><p className="text-muted">{user.correo}</p></div>
+        <div><h2 className="text-lg font-semibold">{user.nombre}</h2><p className="wrap-anywhere text-muted">{user.correo}</p>
+          <p className="text-sm">Cédula: {user.cedula ?? "Sin registrar"}</p></div>
         {id === profile.id ? <AlertBanner>Otro administrador autorizado puede actualizar tu acceso.</AlertBanner> :
           <AdminForm action={saveUserAccess.bind(null, id, String(access.version))} label="Guardar acceso">
               <UserAccessFields key={String(access.version)} initialRole={access.rol} initialPermissions={access.permisos}

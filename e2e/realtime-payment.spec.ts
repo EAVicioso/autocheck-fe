@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Operations, Pago } from "../src/shared/api/contract.generated";
 import { dominicanDay } from "../src/shared/dates/dominican";
 import { awaitPayment, authorize, createVehicle, endpoint, freeSlot, futureSlot, idem, loginPage } from "./fixtures/fullstack";
-import { actors, ids } from "./fixtures/srs";
+import { actors, ids, testCedula } from "./fixtures/srs";
 
 const realtimePath = /\/realtime\/v1\/websocket\?/;
 const topic = "disponibilidad:" + ids.center;
@@ -19,7 +19,7 @@ async function prepareCitizens(request: APIRequestContext, offset: number) {
   };
   const [first, signup] = await Promise.all([
     authorize(request, "citizen"),
-    request.post(endpoint("/api/auth/registro"), { data: { ...credentials, nombre: "Segundo titular" } }),
+    request.post(endpoint("/api/auth/registro"), { data: { ...credentials, nombre: "Segundo titular", cedula: testCedula() } }),
   ]);
   expect(signup.status()).toBe(201);
   const login = await request.post(endpoint("/api/auth/login"), { data: credentials });

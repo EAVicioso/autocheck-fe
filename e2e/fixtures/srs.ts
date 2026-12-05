@@ -1,3 +1,9 @@
+import { randomInt } from "node:crypto";
+
+export function testCedula() {
+  return "900-" + String(randomInt(10_000_000)).padStart(7, "0") + "-" + randomInt(10);
+}
+
 export const actors = {
   citizen: { correo: "ciudadano1@example.test", contrasena: "Abc12345" },
   inspector: { correo: "inspector1@example.test", contrasena: "Abc12345" },

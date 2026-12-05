@@ -14,6 +14,7 @@ import { formErrorPath } from "@/shared/forms/problem-path";
 import { sessionAction, SessionActionError } from "./bff-client";
 import { roleHome } from "./profile";
 import { loginSchema, recoverySchema, registrationSchema, resetSchema } from "./schemas";
+import { CedulaInput } from "./cedula-input";
 import { useSession } from "./session-context";
 
 type Field<T extends FieldValues> = {
@@ -22,6 +23,8 @@ type Field<T extends FieldValues> = {
   type?: "text" | "email" | "password" | "hidden";
   autoComplete?: string;
   section?: number;
+  document?: boolean;
+  hint?: string;
 };
 
 function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label, steps, sections, submit }: {
@@ -33,7 +36,7 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
   sections?: readonly string[];
   submit(values: T): Promise<string | void>;
 }) {
-  const { formState, register, control, handleSubmit, setError, trigger } = useForm<T>({
+  const { formState, register, control, handleSubmit, setError, setFocus, trigger } = useForm<T>({
     resolver, defaultValues: defaults,
   });
   const [message, setMessage] = useState("");
@@ -42,15 +45,21 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
   const [section, setSection] = useState(0);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const previousSection = useRef(0);
+  const errorFocus = useRef<Path<T> | null>(null);
   const activeFields = fields.filter((field) => (field.section ?? 0) === section);
   const progress = sections ?? steps;
   const canContinue = sections && section < sections.length - 1;
 
   useEffect(() => {
-    if (previousSection.current === section) return;
+    if (formState.isSubmitting) return;
+    if (errorFocus.current) {
+      setFocus(errorFocus.current);
+      errorFocus.current = null;
+    } else if (previousSection.current !== section) {
+      sectionHeading.current?.focus();
+    }
     previousSection.current = section;
-    sectionHeading.current?.focus();
-  }, [section]);
+  }, [section, formState.isSubmitting, setFocus]);
 
   const submitAll = handleSubmit(async (values) => {
     setMessage("");
@@ -60,15 +69,18 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
       setDone(true);
     } catch (error) {
       const problem = error instanceof SessionActionError ? error.problem : null;
-      let firstErrorSection: number | undefined;
+      let firstError: Field<T> | undefined;
       for (const [path, messages] of Object.entries(problem?.errors ?? {})) {
         const field = fields.find(({ name, type }) => type !== "hidden" && name === formErrorPath(path));
         if (field && Array.isArray(messages) && typeof messages[0] === "string") {
           setError(field.name, { type: "server", message: messages[0] });
-          firstErrorSection = Math.min(firstErrorSection ?? Infinity, field.section ?? 0);
+          if (!firstError || (field.section ?? 0) < (firstError.section ?? 0)) firstError = field;
         }
       }
-      if (firstErrorSection !== undefined) setSection(firstErrorSection);
+      if (firstError && sections) {
+        errorFocus.current = firstError.name;
+        setSection(firstError.section ?? 0);
+      }
       const retryAfter = error instanceof SessionActionError ? Number(error.retryAfter) : 0;
       const rateLimited = error instanceof SessionActionError && error.status === 429;
       const fallback = retryAfter > 0 ? "Vuelve a intentar en " + retryAfter + " s."
@@ -82,7 +94,7 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
         setMessage(fallback);
         return;
       }
-      setMessage(problem?.detail ?? problem?.title ?? fallback);
+      setMessage(firstError && sections ? "Revisa el campo indicado." : problem?.detail ?? problem?.title ?? fallback);
     }
   }, (errors) => {
     const invalid = fields.find(({ name }) => errors[name]);
@@ -106,10 +118,11 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
       {progress && <Stepper steps={progress} current={done ? progress.length : section} label="Progreso del formulario" />}
       {(!done || !sections) && <fieldset disabled={!ready || formState.isSubmitting} className="space-y-4">
         {sections && <h2 ref={sectionHeading} tabIndex={-1} className="text-lg font-semibold">{sections[section]}</h2>}
-        {activeFields.map(({ name, label, type = "text", autoComplete }) => type === "hidden"
+        {activeFields.map(({ name, label, type = "text", autoComplete, document, hint }) => type === "hidden"
           ? <Input key={name} type="hidden" {...register(name)} />
-          : <FormField key={name} control={control} name={name} label={label}>
-            {(field) => <Input {...field} type={type} autoComplete={autoComplete} />}
+          : <FormField key={name} control={control} name={name} label={label} hint={hint}>
+            {(field) => document ? <CedulaInput {...field} value={String(field.value ?? "")} />
+              : <Input {...field} type={type} autoComplete={autoComplete} />}
           </FormField>)}
         <div className="flex flex-wrap gap-2">
           {section > 0 && <Button type="button" variant="secondary" onClick={() => setSection(section - 1)}>Atrás</Button>}
@@ -155,9 +168,10 @@ export function LoginForm({ renew }: { renew: boolean }) {
 
 export function RegistrationForm() {
   return <IdentityForm<z.infer<typeof registrationSchema>> resolver={zodResolver(registrationSchema)}
-    defaults={{ nombre: "", correo: "", contrasena: "" }}
+    defaults={{ nombre: "", cedula: "", correo: "", contrasena: "" }}
     fields={[
       { name: "nombre", label: "Nombre", autoComplete: "name" },
+      { name: "cedula", label: "Cédula", document: true, hint: "Escribe los 11 dígitos. Los guiones se agregan automáticamente." },
       { ...email, section: 1 },
       { ...password, autoComplete: "new-password", section: 1 },
     ]}

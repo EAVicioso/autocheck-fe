@@ -1,6 +1,6 @@
 // Generado por npm run contract:generate desde API_CONTRACT.md.
 // Incluye las 57 rutas de negocio. Salud, OpenAPI y Scalar quedan en el handoff.
-// SHA-256 de la fuente normalizada: 20c7768c1469cdc64328c573ab8bae938d525fa66a6cf9d22637764195781335
+// SHA-256 de la fuente normalizada: f5b35b5737c1d32f260df245d57ed6eddda297dd87a3f82ee91f43cc11c90779
 
 export type UUID = string
 export type Utc = string // ISO 8601 de instante
@@ -24,7 +24,7 @@ export type OffsetPage<T> = Items<T> & { pagina: Int; siguienteCursor: null }
 export type Rol = "Ciudadano" | "Inspector" | "Administrador"
 export type Permiso = "usuarios.gestionar" | "centros.gestionar" | "reglas.gestionar" | "auditoria.consultar"
 export type Session = { accessToken: string; refreshToken: string; expiraUtc: Utc }
-export type Usuario = { id: UUID; correo: string; nombre: string; celular: string; rol: Rol; permisos: Permiso[]; centroId: UUID | null; activo: boolean; version: Version; archivadoUtc: Utc | null }
+export type Usuario = { id: UUID; correo: string; cedula: string | null; nombre: string; celular: string; rol: Rol; permisos: Permiso[]; centroId: UUID | null; activo: boolean; version: Version; archivadoUtc: Utc | null }
 export type Acceso = Omit<Usuario, "id" | "correo" | "nombre" | "celular"> & { usuarioId: UUID }
 export type VehiculoInput = { matricula: string /* 1–20, ^[A-Za-z0-9-]+$ */; vin: string /* 17, ^[A-HJ-NPR-Za-hj-npr-z0-9]+$ */; anio: Int /* 1900–2100 */; modeloId: UUID /* no vacío */; colorId: UUID /* no vacío */; version?: Version | null }
 export type Vehiculo = Omit<VehiculoInput, "version"> & { id: UUID; version: Version; archivadoUtc: Utc | null }
@@ -72,7 +72,7 @@ export interface Operations {
   /** RegistrarCiudadano · CU-01 / PA-01 / RS-09 */
   "POST /api/auth/registro": {
     input: {
-    body: { correo: Email; contrasena: Password; nombre: string /* 1–120 */ }
+    body: { correo: Email; contrasena: Password; nombre: string /* 1–120 */; cedula: string /* XXX-XXXXXXX-X */ }
     }
     success: { status: 201; body: { usuarioId: UUID; estado: "PENDIENTE_CONFIRMACION"|"ACTIVA" }; headers: { retryAfter: string | null; location: string | null } }
     errors: Problem

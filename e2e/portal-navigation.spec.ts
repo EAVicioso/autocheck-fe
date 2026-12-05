@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { actors } from "./fixtures/srs";
+import { actors, testCedula } from "./fixtures/srs";
 import { endpoint, loginPage } from "./fixtures/fullstack";
 
 test.use({ actionTimeout: 15000 });
@@ -8,7 +8,7 @@ test.use({ actionTimeout: 15000 });
 test("rechaza un enlace inválido y canjea una recuperación válida una sola vez", async ({ page, request }) => {
   const correo = "reset-" + randomUUID() + "@example.test";
   const contrasena = actors.citizen.contrasena;
-  const signup = await request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Cuenta para recuperación" } });
+  const signup = await request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Cuenta para recuperación", cedula: testCedula() } });
   expect(signup.status()).toBe(201);
   await page.goto("/recuperacion");
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
@@ -45,7 +45,7 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   const contrasena = actors.citizen.contrasena;
   const name = "Perfil web " + unique;
   const signup = await request.post(endpoint("/api/auth/registro"), {
-    data: { correo, contrasena, nombre: name },
+    data: { correo, contrasena, nombre: name, cedula: testCedula() },
   });
   expect(signup.status()).toBe(201);
   await page.setViewportSize({ width: 390, height: 844 });

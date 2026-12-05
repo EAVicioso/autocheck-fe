@@ -1,3 +1,4 @@
+import { testCedula } from "./fixtures/srs";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { dominicanDay } from "../src/shared/dates/dominican";
@@ -70,6 +71,7 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
       await visitor.goto(new URL("/registro", appointmentUrl).href);
       const email = "cita-ajena-" + randomUUID() + "@example.test";
       await visitor.getByLabel("Nombre").filter({ visible: true }).fill("Otro Ciudadano");
+      await visitor.getByLabel("Cédula", { exact: true }).fill(testCedula());
       await visitor.getByRole("button", { name: "Continuar" }).click();
       await visitor.getByLabel("Correo electrónico").filter({ visible: true }).fill(email);
       await visitor.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");

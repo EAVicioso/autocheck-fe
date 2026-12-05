@@ -35,7 +35,7 @@ type OffsetPage<T> = Items<T> & { pagina: Int; siguienteCursor: null }
 type Rol = "Ciudadano" | "Inspector" | "Administrador"
 type Permiso = "usuarios.gestionar" | "centros.gestionar" | "reglas.gestionar" | "auditoria.consultar"
 type Session = { accessToken: string; refreshToken: string; expiraUtc: Utc }
-type Usuario = { id: UUID; correo: string; nombre: string; celular: string; rol: Rol; permisos: Permiso[]; centroId: UUID | null; activo: boolean; version: Version; archivadoUtc: Utc | null }
+type Usuario = { id: UUID; correo: string; cedula: string | null; nombre: string; celular: string; rol: Rol; permisos: Permiso[]; centroId: UUID | null; activo: boolean; version: Version; archivadoUtc: Utc | null }
 type Acceso = Omit<Usuario, "id" | "correo" | "nombre" | "celular"> & { usuarioId: UUID }
 type VehiculoInput = { matricula: string /* 1–20, ^[A-Za-z0-9-]+$ */; vin: string /* 17, ^[A-HJ-NPR-Za-hj-npr-z0-9]+$ */; anio: Int /* 1900–2100 */; modeloId: UUID /* no vacío */; colorId: UUID /* no vacío */; version?: Version | null }
 type Vehiculo = Omit<VehiculoInput, "version"> & { id: UUID; version: Version; archivadoUtc: Utc | null }
@@ -112,9 +112,10 @@ type Asistencia = { respuesta: string; categoria: CategoriaAsistencia; codigo: C
 #### `[POST] /api/auth/registro` — RegistrarCiudadano · CU-01 / PA-01 / RS-09
 
 - **Auth** `Public [auth]`
-- **Request Body** `{ correo: Email; contrasena: Password; nombre: string /* 1–120 */ }`
+- **Request Body** `{ correo: Email; contrasena: Password; nombre: string /* 1–120 */; cedula: string /* XXX-XXXXXXX-X */ }`
 - **Response** `201` `{ usuarioId: UUID; estado: "PENDIENTE_CONFIRMACION"|"ACTIVA" }`
 - **Errores Específicos** 409 CORREO_EXISTENTE
+- **Cédula** Obligatoria y única en el alta. 400 con error de campo para formato inválido. 409 CEDULA_EXISTENTE con errors.cedula si el documento ya existe. Las consultas autorizadas de usuario devuelven null para una cuenta sin documento.
 - **Efectos / Reglas Críticas** Alta como Ciudadano mediante Supabase Auth. `Location: /api/usuarios/me`. Si corresponde, confirmar mediante el correo de Supabase antes del login.
 
 #### `[POST] /api/auth/login` — IniciarSesion · CU-02 / PA-02 / RS-11

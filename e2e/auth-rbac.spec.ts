@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { actors } from "./fixtures/srs";
+import { actors, testCedula } from "./fixtures/srs";
 import { authorize, endpoint, loginPage } from "./fixtures/fullstack";
 
 type NextTestWindow = Window & { next?: { router?: { push(path: string): void } } };
@@ -41,10 +41,13 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   test.skip(info.project.name !== "desktop-chromium", "El alta se verifica una vez contra los mismos datos.");
   const correo = "alta-" + randomUUID() + "@example.test";
   const contrasena = "ñññññññ١";
+  const cedula = testCedula();
   await page.goto("/registro");
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText("Escribe tu nombre.")).toBeVisible();
   await page.getByRole("textbox", { name: "Nombre", exact: true }).fill("Ciudadano E2E");
+  await page.getByLabel("Cédula", { exact: true }).fill(cedula.replaceAll("-", ""));
+  await expect(page.getByLabel("Cédula", { exact: true })).toHaveValue(cedula);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
   await page.getByLabel("Contraseña", { exact: true }).fill("Abc1234");
@@ -58,13 +61,25 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
   await page.getByRole("button", { name: "Registrarme" }).click();
   await expect(page.getByText("Cuenta activa. Ya puedes iniciar sesión.")).toBeVisible();
-  const duplicate = await page.request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Duplicado" } });
+  const duplicate = await page.request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Duplicado", cedula } });
   expect(duplicate.status()).toBe(409);
+  await page.goto("/registro");
+  await page.getByLabel("Nombre", { exact: true }).fill("Documento duplicado");
+  await page.getByLabel("Cédula", { exact: true }).fill(cedula);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByLabel("Correo electrónico").fill("duplicado-" + correo);
+  await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
+  await page.getByRole("button", { name: "Registrarme" }).click();
+  await expect(page.getByText("La cédula ya está registrada.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Cédula", { exact: true })).toBeFocused();
   await page.goto("/login");
+  await expect(page.getByLabel("Cédula", { exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
   await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
+  await page.goto("/ciudadano/perfil");
+  await expect(page.getByRole("main").getByText(cedula, { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 test("RS-09 conserva los campos cerrados antes de hidratar el formulario", async ({ browser, baseURL }, info) => {
@@ -86,7 +101,7 @@ test("PA-02 el quinto fallo inicia el bloqueo y la siguiente solicitud recibe 42
   test.skip(info.project.name !== "desktop-chromium", "El bloqueo se verifica una vez contra la API.");
   const correo = "bloqueo-" + randomUUID() + "@example.test";
   const good = { correo, contrasena: actors.citizen.contrasena };
-  const signup = await request.post(endpoint("/api/auth/registro"), { data: { ...good, nombre: "Prueba de bloqueo" } });
+  const signup = await request.post(endpoint("/api/auth/registro"), { data: { ...good, nombre: "Prueba de bloqueo", cedula: testCedula() } });
   expect(signup.status()).toBe(201);
   for (let attempt = 1; attempt <= 5; attempt++) {
     const result = await request.post(endpoint("/api/auth/login"), { data: { ...good, contrasena: "IntentoFallido1" } });

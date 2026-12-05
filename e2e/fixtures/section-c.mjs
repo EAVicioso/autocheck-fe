@@ -11,7 +11,7 @@ const centers = new Map([[reportIds.center, { centro: {
   id: reportIds.center, nombre: "Centro de aceptación", direccion: "Santo Domingo", activo: true,
 }, rampas: [{ id: reportIds.rampA, centroId: reportIds.center, nombre: "Rampa con retención", activa: true }],
 horarios: [{ dia: 1, aperturaMinutos: 480, cierreMinutos: 1020 }] }]]);
-export const managedUser = { id: reportIds.inspector, correo: "manuela@example.invalid", nombre: "Manuela Prueba", celular: "",
+export const managedUser = { id: reportIds.inspector, correo: "manuela@example.invalid", nombre: "Manuela Prueba", cedula: "900-0000100-1", celular: "",
   rol: "Ciudadano", permisos: [], centroId: null, activo: true, version: 1, archivadoUtc: null };
 const target = managedUser;
 const rules = [{ id: randomUUID(), version: "inicial", m: 3, vigenciaUtc: "2026-11-25T04:00:00.000Z" }];
