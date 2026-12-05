@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AssistanceSlot } from "@/features/assistance/widget-slot";
 import { SessionProvider } from "@/features/identity/session-context";
 import { NotificationsProvider } from "@/shared/notifications/context";
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SessionProvider>
           <NotificationsProvider>
             {children}
-            <AssistanceSlot />
+            <Suspense><AssistanceSlot /></Suspense>
           </NotificationsProvider>
         </SessionProvider>
       </body>

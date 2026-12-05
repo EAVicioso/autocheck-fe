@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { resetCitizen, sectionA, setCitizenOutcome } from "./section-a.mjs";
-import { personas, sectionC } from "./section-c.mjs";
+import { managedUser, personas, sectionC } from "./section-c.mjs";
 
 const sessions = new Map();
 const refreshTokens = new Map();
@@ -11,6 +11,7 @@ const roles = {
   "inspector@example.invalid": "Inspector",
   "admin@example.invalid": "Administrador",
   "lock-c@example.invalid": "Ciudadano",
+  [managedUser.correo]: managedUser.rol,
   ...Object.fromEntries(Object.keys(personas).map((correo) => [correo, "Administrador"])),
 };
 const lockClock = { now: 0, until: 0, count: 0, password: "Fixture123" };
@@ -105,6 +106,9 @@ const server = createServer(async (request, response) => {
         return problem(response, 401, "CREDENCIALES_INVALIDAS");
       }
       const rol = roles[correo];
+      if (correo === managedUser.correo) {
+        return json(response, 200, issue({ user: { ...managedUser }, inactiveMs: 0, refreshes: 0, activity: 0, revoked: false }));
+      }
       const user = {
         id: randomUUID(), correo, nombre: "Fixture", celular: "", rol,
         permisos: rol === "Administrador" ? ["auditoria.consultar"] : [],
@@ -165,6 +169,15 @@ const server = createServer(async (request, response) => {
       if (consulta === "Respuesta inválida") {
         response.writeHead(200, { "Content-Type": "application/json" });
         return response.end("{");
+      }
+      if (consulta === "¿Cómo consulto mis citas?") {
+        return json(response, 200, { respuesta: "Abre Mis citas en el portal.", categoria: "USO_PLATAFORMA", codigo: "OK" });
+      }
+      if (consulta === "¿Cuál es mi resultado?") {
+        return json(response, 200, { respuesta: "Indica a qué inspección te refieres.", categoria: "ITV", codigo: "INFORMACION_INSUFICIENTE" });
+      }
+      if (consulta === "¿Qué tiempo hará mañana?") {
+        return json(response, 200, { respuesta: "Puedo orientarte sobre AutoCheck y la ITV.", categoria: "FUERA_DE_ALCANCE", codigo: "FUERA_DE_ALCANCE" });
       }
       return json(response, 200, { respuesta: "Respuesta de prueba.", categoria: "ITV", codigo: "OK" });
     }

@@ -9,9 +9,8 @@ import { portalError, portalRequest } from "@/features/inspections/backend";
 import { dominicanDateTime } from "@/shared/dates/dominican";
 import { pageIndex, pageSize, uuid } from "@/shared/forms/portal-input";
 import type { Centro, Permiso, Rol, Usuario } from "@/shared/api/contract.generated";
-import { AdminForm } from "./forms";
 import { adminAccess } from "./access";
-import { assignInspector, saveRule, updateAccess } from "./actions";
+import { assignInspector, updateAccess } from "./actions";
 
 type Search = Record<string, string | string[] | undefined>;
 const roles: Rol[] = ["Ciudadano", "Inspector", "Administrador"];
@@ -113,31 +112,6 @@ export async function Assignments({ search }: { search: Search }) {
       </div> : <EmptyState message="No hay citas confirmadas para asignar." />}
       <Pager path="/admin/citas" page={page} more={appointments.body.items.length === pageSize} />
     </> : <AlertBanner variant="error">{portalError(appointments)}</AlertBanner>}
-  </>;
-}
-
-export async function InspectionRules({ search }: { search: Search }) {
-  if (!await adminAccess("reglas.gestionar", { global: true })) return <AlertBanner variant="error">Sesión no disponible.</AlertBanner>;
-  const page = pageIndex(search.pagina);
-  const result = await portalRequest("GET /api/configuracion/reglas-inspeccion", { query: { pagina: page, tamano: pageSize } });
-  return <>
-    <PageHeader title="Reglas de inspección" description="Las nuevas versiones se aplican desde la vigencia indicada." />
-    {search.guardado === "1" && <AlertBanner>Regla guardada.</AlertBanner>}
-    <Card className="space-y-4">
-      <h2 className="text-lg font-semibold">Crear nueva versión</h2>
-      <AdminForm action={saveRule} label="Crear versión">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label><span>Límite de defectos leves (M)</span><Input name="m" type="number" min={0} max={2147483647} required /></label>
-          <label><span>Vigencia (Santo Domingo)</span><Input name="vigencia" type="datetime-local" required /></label>
-        </div>
-      </AdminForm>
-    </Card>
-    {result?.ok ? <>
-      <RecordTable title="Versiones de reglas" columns={["Versión", "Límite de leves", "Vigencia"]} rows={result.body.items.map(rule => ({
-        id: rule.id, cells: [rule.version, rule.m, dominicanDateTime(rule.vigenciaUtc)],
-      }))} />
-      <Pager path="/admin/reglas" page={page} more={result.body.items.length === pageSize} />
-    </> : <AlertBanner variant="error">{portalError(result)}</AlertBanner>}
   </>;
 }
 

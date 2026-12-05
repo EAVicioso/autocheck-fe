@@ -1,8 +1,5 @@
-import { PortalPage } from "@/components/ui/layout";
-import { InspectionRules } from "@/features/admin/workspace";
+import { Rules } from "@/features/admin/rules";
 
 export default function Page(props: PageProps<"/admin/reglas">) {
-  return <PortalPage><Content {...props} /></PortalPage>;
+  return <Rules search={props.searchParams} />;
 }
-
-async function Content({ searchParams }: PageProps<"/admin/reglas">) { return <InspectionRules search={await searchParams} />; }

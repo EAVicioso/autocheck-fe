@@ -6,17 +6,17 @@ import { Card } from "./layout";
 export function RecordTable({ title, columns, rows, empty = "No hay resultados." }: {
   title: string; columns: readonly string[]; rows: readonly { id: string; cells: ReactNode[] }[]; empty?: string;
 }) {
-  return <Card className="overflow-hidden p-0">
-    <h2 className="px-6 py-4 text-lg font-semibold">{title}</h2>
+  return <Card className="space-y-3">
+    <h2 className="text-lg font-semibold">{title}</h2>
     {rows.length ? <div tabIndex={0} role="region" aria-label={title} className="overflow-auto">
       <table className="w-full text-left text-sm" aria-label={title}>
         <thead className="bg-brand-tint/50 text-primary"><tr>{columns.map(column =>
-          <th key={column} scope="col" className="px-6 py-3">{column}</th>)}</tr></thead>
+          <th key={column} scope="col" className="p-3">{column}</th>)}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.id} className="border-t border-brand-tint">
-          {row.cells.map((cell, index) => <td key={index} className="px-6 py-4">{cell}</td>)}
+          {row.cells.map((cell, index) => <td key={index} className="p-3 align-top">{cell}</td>)}
         </tr>)}</tbody>
       </table>
-    </div> : <div className="px-6"><EmptyState message={empty} /></div>}
+    </div> : <EmptyState message={empty} />}
   </Card>;
 }
 

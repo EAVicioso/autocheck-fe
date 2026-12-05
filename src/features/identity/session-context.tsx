@@ -6,7 +6,7 @@ import { idleRemaining } from "@/core/session-time";
 import { sessionAction, SessionActionError } from "./bff-client";
 import { roleHome, type SessionProfile } from "./profile";
 
-type SessionState = { status: "loading" | "anonymous" | "unavailable"; profile: null }
+type SessionState = { status: "loading" | "anonymous" | "expired" | "unavailable"; profile: null }
   | { status: "active"; profile: SessionProfile };
 type Login = Operations["POST /api/auth/login"]["input"]["body"];
 type SessionContextValue = SessionState & {
@@ -15,7 +15,7 @@ type SessionContextValue = SessionState & {
   revalidate(): Promise<SessionProfile | null>;
   initialize(profile: SessionProfile): void;
   recordActivity(): Promise<boolean>;
-  clear(): void;
+  clear(expired?: boolean): void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -26,9 +26,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const transitioning = useRef(false);
   const generation = useRef(0);
 
-  const clear = useCallback(() => {
+  const installProfile = useCallback((profile: SessionProfile) => {
     generation.current++;
-    setSession({ status: "anonymous", profile: null });
+    setSession({ status: "active", profile });
+  }, []);
+
+  const clear = useCallback((expired = false) => {
+    generation.current++;
+    setSession({ status: expired ? "expired" : "anonymous", profile: null });
   }, []);
 
   const initialize = useCallback((profile: SessionProfile) => {
@@ -41,16 +46,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const revision = generation.current;
     pending.current ??= sessionAction("perfil", undefined).then((profile) => {
       if (revision !== generation.current) return null;
-      setSession({ status: "active", profile });
+      installProfile(profile);
       return profile;
     }).catch((error: unknown) => {
       if (revision !== generation.current) return null;
-      if (error instanceof SessionActionError && [401, 403, 404].includes(error.status)) clear();
-      else setSession({ status: "unavailable", profile: null });
+      if (error instanceof SessionActionError && [401, 403, 404].includes(error.status)) {
+        clear(error.problem?.codigo === "SESION_EXPIRADA");
+      } else {
+        setSession((current) => current.status === "active" ? current : { status: "unavailable", profile: null });
+      }
       return null;
     }).finally(() => { pending.current = null; });
     return pending.current;
-  }, [clear]);
+  }, [clear, installProfile]);
 
   useEffect(() => {
     // Protected pages validate the session before mounting SessionControls.
@@ -77,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await pending.current;
       const profile = await sessionAction("login", body);
-      setSession({ status: "active", profile });
+      installProfile(profile);
       return profile;
     } finally {
       transitioning.current = false;
@@ -97,11 +105,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function recordActivity() {
     if (session.status !== "active" || transitioning.current) return false;
+    const revision = generation.current;
     try {
       await sessionAction("actividad", undefined);
-      return true;
+      return revision === generation.current && !transitioning.current;
     } catch (error) {
-      if (error instanceof SessionActionError && error.status === 401) await revalidate();
+      if (revision !== generation.current || transitioning.current) return false;
+      if (error instanceof SessionActionError && error.status === 401) {
+        if (error.problem?.codigo === "SESION_EXPIRADA") clear(true);
+        else await revalidate();
+      }
       throw error;
     }
   }

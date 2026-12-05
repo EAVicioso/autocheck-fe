@@ -1,40 +1,12 @@
 import Link from "next/link";
-import { BarChart3, Building2, CalendarCheck, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
-import { ActionLink, Button, DatePicker, Input } from "@/components/ui/controls";
+import { BarChart3, Building2, CalendarCheck, ShieldCheck, UsersRound } from "lucide-react";
 import { AlertBanner } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
-import { Pager, RecordTable } from "@/components/ui/records";
-import { StatCard, UpdatedAt } from "@/components/ui/statistics";
+import { hasAdminAccess, sectionAccess } from "@/core/access";
+import { MetricsCards } from "@/features/dashboards/dashboard";
 import { requireRole } from "@/features/identity/guards";
 import { portalError, portalRequest } from "@/features/inspections/backend";
-import { dominicanDateTime, dominicanDay } from "@/shared/dates/dominican";
-import { civilDay, pageIndex, pageSize, uuid } from "@/shared/forms/portal-input";
-import type { Metricas } from "@/shared/api/contract.generated";
-import { adminAccess } from "./access";
-
-type Search = Record<string, string | string[] | undefined>;
-function date(value: unknown) {
-  const parsed = civilDay.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-function identifier(value: unknown) {
-  const parsed = uuid.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-const percent = (value: number | null) => value === null ? null
-  : new Intl.NumberFormat("es-DO", { maximumFractionDigits: 2, style: "percent" }).format(value / 100);
-
-function MetricsCards({ metrics }: { metrics: Metricas }) {
-  return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    {[
-      { title: "Inspecciones cerradas", value: metrics.cerradas },
-      { title: "Aprobadas", value: metrics.aprobadas },
-      { title: "Rechazadas", value: metrics.rechazadas },
-      { title: "Porcentaje de rechazo", value: percent(metrics.porcentajeRechazo) },
-    ].map(metric => <StatCard {...metric} key={metric.title} closed={metrics.cerradas} updatedAt={metrics.ultimaActualizacionUtc} />)}
-  </div>;
-}
-
+import { dominicanDay } from "@/shared/dates/dominican";
 async function WeeklyVolume({ today, center }: { today: string; center?: string }) {
   const last = Date.parse(today + "T12:00:00Z");
   const days = Array.from({ length: 7 }, (_, index) => new Date(last - (6 - index) * 86400000).toISOString().slice(0, 10));
@@ -69,7 +41,7 @@ export async function AdminDashboard() {
   const admin = await requireRole("Administrador");
   if (!admin) return <AlertBanner variant="error">Sesión no disponible.</AlertBanner>;
   const today = dominicanDay();
-  const metrics = admin.permisos.includes("auditoria.consultar")
+  const metrics = hasAdminAccess(admin, sectionAccess.reports)
     ? await portalRequest("GET /api/reportes/inspecciones", { query: { desde: today, hasta: today, centroId: admin.centroId ?? undefined } })
     : null;
   const links = [
@@ -95,60 +67,5 @@ export async function AdminDashboard() {
         <p className="text-muted">{link.text}</p>
       </Card>;
     })}</div>
-  </>;
-}
-
-export async function Reports({ search }: { search: Search }) {
-  const admin = await adminAccess("auditoria.consultar");
-  if (!admin) return <AlertBanner variant="error">Sesión no disponible.</AlertBanner>;
-  const today = dominicanDay();
-  const desde = date(search.desde) ?? today;
-  const hasta = date(search.hasta) ?? desde;
-  const centroId = admin.centroId ?? identifier(search.centroId);
-  const rampaId = identifier(search.rampaId);
-  const inspectorId = identifier(search.inspectorId);
-  const page = pageIndex(search.pagina);
-  const filters = { desde, hasta, centroId, rampaId, inspectorId };
-  const query = { ...filters, pagina: page, tamano: pageSize };
-  const alertsView = search.vista === "alertas";
-  const path = "/admin/reportes";
-  const [metrics, alerts] = await Promise.all([
-    alertsView ? null : portalRequest("GET /api/reportes/inspecciones", { query }),
-    alertsView ? portalRequest("GET /api/reportes/alertas", { query }) : null,
-  ]);
-  return <>
-    <PageHeader title={alertsView ? "Alertas operativas" : "Reportes de inspección"} description="Periodo de cierre en hora de Santo Domingo." actions={
-      <ActionLink secondary href={{ pathname: path, query: { ...filters, vista: alertsView ? undefined : "alertas" } }}>{alertsView ? "Ver reportes" : "Ver alertas"}</ActionLink>
-    } />
-    <Card><form action={path} className="space-y-4">
-      {alertsView && <input type="hidden" name="vista" value="alertas" />}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <label><span>Desde</span><DatePicker name="desde" defaultValue={desde} required /></label>
-        <label><span>Hasta</span><DatePicker name="hasta" defaultValue={hasta} required /></label>
-        <label><span>ID del centro</span><Input name="centroId" defaultValue={centroId} readOnly={admin.centroId !== null} maxLength={36} /></label>
-        <label><span>ID de rampa</span><Input name="rampaId" defaultValue={rampaId} maxLength={36} /></label>
-        <label><span>ID de inspector</span><Input name="inspectorId" defaultValue={inspectorId} maxLength={36} /></label>
-      </div>
-      <Button type="submit">Aplicar filtros</Button>
-    </form></Card>
-    {metrics?.ok && <>
-      <MetricsCards metrics={metrics.body} />
-      <RecordTable title="Inspecciones por día y rampa" columns={["Día", "Centro", "Rampa", "Cerradas", "Aprobadas", "Rechazadas", "Porcentaje de rechazo"]} rows={metrics.body.items.map(item => ({
-        id: [item.dia,item.centroId,item.rampaId,item.inspectorId].join("-"), cells: [item.dia, item.centroId, item.rampaId, item.cerradas, item.aprobadas, item.rechazadas, percent(item.porcentajeRechazo) ?? "Sin datos"],
-      }))} />
-      <Pager path={path} page={page} more={metrics.body.items.length === pageSize} filters={filters} />
-    </>}
-    {alerts?.ok && <>
-      <UpdatedAt at={alerts.body.ultimaActualizacionUtc} />
-      <AlertBanner><span className="flex items-center gap-2"><TriangleAlert aria-hidden className="size-5 shrink-0" /> Las alertas son preventivas y requieren revisión del contexto.</span></AlertBanner>
-      <RecordTable title="Ventanas con alerta" columns={["Fecha", "Centro", "Inspector", "Aprobadas", "Periodo"]} rows={alerts.body.items.map(item => ({
-        id: item.id, cells: [item.fecha, item.centroId, item.inspectorId, item.aprobadas + " de " + item.total + " (" + percent(item.porcentaje) + ")",
-          dominicanDateTime(item.desdeUtc) + " – " + dominicanDateTime(item.hastaUtc)],
-      }))} empty="No hay alertas para este periodo." />
-      <Pager path={path} page={page} more={alerts.body.items.length === pageSize} filters={{ ...filters, vista: "alertas" }} />
-    </>}
-    {metrics && !metrics.ok && <AlertBanner variant="error">{portalError(metrics)}</AlertBanner>}
-    {alerts && !alerts.ok && <AlertBanner variant="error">{portalError(alerts)}</AlertBanner>}
-    {!metrics && !alerts && <AlertBanner variant="error">{portalError(null)}</AlertBanner>}
   </>;
 }

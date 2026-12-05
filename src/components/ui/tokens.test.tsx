@@ -26,5 +26,5 @@ it("los pares semánticos mantienen el contraste RS-02", () => {
 it("mantiene contraste en los nodos de progreso", () => {
   const white = luminance("on-brand");
   expect((white + 0.05) / (luminance("brand-primary") + 0.05)).toBeGreaterThanOrEqual(4.5);
-  expect((white + 0.05) / (luminance("brand-accent") + 0.05)).toBeGreaterThanOrEqual(3);
+  expect((white + 0.05) / (luminance("brand-accent") + 0.05)).toBeGreaterThanOrEqual(4.5);
 });

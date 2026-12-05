@@ -15,7 +15,8 @@ async function login(page: Page, account = "owner-c") {
   await page.getByLabel("Correo electrónico").filter({ visible: true }).fill(account + "@example.invalid");
   await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  await expect(page.getByRole("heading", { name: account === "ciudadano" ? "Área ciudadana" : "Área administrativa" })).toBeVisible();
+  const title = account === "ciudadano" ? "Área ciudadana" : account === "inspector" ? "Área de inspección" : "Área administrativa";
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
 }
 
 test("PA-02 el reloj del servidor desbloquea a las 15:00 y un restablecimiento conserva el bloqueo", async ({ page, request }) => {
@@ -50,10 +51,17 @@ test("PA-08 a–d filtra días dominicanos y ventanas de 21 con desempate y deno
   await expect(page.getByText(/Última actualización:/).first()).toContainText("Santo Domingo");
   await page.getByRole("link", { name: "Ver alertas" }).click();
   const table = page.getByRole("table", { name: "Ventanas con alerta" });
+  const noAlerts = page.getByRole("region", { name: "Ventanas con alerta", exact: true })
+    .getByRole("status").filter({ hasText: "No hay alertas para este periodo." });
   await expect(table.getByText("20 de 21")).toHaveCount(2);
   await expect(table.getByText(/95[.,]24/)).toHaveCount(2);
+  await expect(page.getByText("La alerta por sí sola no prueba fraude.", { exact: false })).toBeVisible();
+  const evidence = table.locator("details").first();
+  await evidence.locator("summary").click();
+  await expect(evidence.getByRole("listitem")).toHaveCount(21);
+  await expect(evidence.getByText(id(101), { exact: true })).toBeVisible();
 
-  await page.getByRole("textbox", { name: "ID de rampa" }).fill(id(11));
+  await page.getByRole("textbox", { name: "ID de la rampa" }).fill(id(11));
   await page.getByRole("button", { name: "Aplicar filtros" }).click();
   await expect(table.getByText("20 de 21")).toHaveCount(1);
   await expect(table.getByText("2026-11-26")).toBeVisible();
@@ -62,7 +70,9 @@ test("PA-08 a–d filtra días dominicanos y ventanas de 21 con desempate y deno
 
   await page.goto(report + "&vista=alertas&inspectorId=" + id(22));
   await expect(table).toHaveCount(0);
-  await expect(page.getByText("No hay alertas para este periodo.")).toBeVisible();
+  await expect(noAlerts).toBeVisible();
+  await page.goto(report + "&vista=alertas&inspectorId=" + id(24));
+  await expect(noAlerts).toBeVisible();
   await page.goto(report + "&vista=alertas&inspectorId=" + id(23));
   await expect(table.getByText("21 de 21")).toBeVisible();
   await expect(table.getByText(/100\s*%/)).toBeVisible();
@@ -86,7 +96,8 @@ test("PA-08 aplica el centro del administrador local al formulario y a ambos rep
 
 test("PA-09 a–d valida en ambas fronteras y ofrece reintento explícito después de timeout, red o JSON inválido", async ({ page }) => {
   await login(page, "ciudadano");
-  const region = page.getByRole("complementary", { name: "Asistencia" });
+  await page.getByRole("button", { name: "Abrir asistencia" }).click();
+  const region = page.getByRole("dialog", { name: "Asistente de AutoCheck" });
   const input = region.getByRole("textbox", { name: "Consulta" });
   await input.fill(" ".repeat(3));
   await region.getByRole("button", { name: "Enviar consulta" }).click();
@@ -124,6 +135,16 @@ test("PA-09 a–d valida en ambas fronteras y ofrece reintento explícito despu�
   await region.getByRole("button", { name: "Reintentar consulta" }).click();
   expect((await response).status()).toBe(200);
   await expect(region.getByText("Respuesta de prueba.")).toBeVisible();
+  await expect(region.getByText("Inspección técnica vehicular", { exact: true })).toBeVisible();
+  for (const [consulta, label] of [
+    ["¿Cómo consulto mis citas?", "Uso de AutoCheck"],
+    ["¿Cuál es mi resultado?", "Información insuficiente"],
+    ["¿Qué tiempo hará mañana?", "Fuera de alcance"],
+  ]) {
+    await input.fill(consulta);
+    await region.getByRole("button", { name: "Enviar consulta" }).click();
+    await expect(region.getByRole("status")).toContainText(label);
+  }
 });
 
 test("PA-11 a–b asigna, revoca y registra el cambio de acceso", async ({ page, request }) => {
@@ -133,6 +154,16 @@ test("PA-11 a–b asigna, revoca y registra el cambio de acceso", async ({ page,
   const readAccess = () => request.get(backend + "/api/usuarios/" + id(21) + "/acceso", {
     headers: { Authorization: "Bearer " + accessToken },
   });
+  const signIn = async (account: string) => {
+    const response = await request.post(backend + "/api/auth/login", { data: { correo: account + "@example.invalid", contrasena: "Fixture123" } });
+    expect(response.ok()).toBe(true);
+    return { Authorization: "Bearer " + (await response.json()).accessToken };
+  };
+  const limited = await signIn("limited-c");
+  expect((await request.patch(backend + "/api/usuarios/" + id(21) + "/acceso", {
+    headers: limited, data: { rol: "Administrador", permisos: ["auditoria.consultar"], activo: true, centroId: null, version: 1 },
+  })).status()).toBe(403);
+  expect(await (await readAccess()).json()).toMatchObject({ rol: "Ciudadano", permisos: [], version: 1 });
   await login(page);
   await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Usuarios y roles" }).click();
   await page.getByText("Manuela Prueba", { exact: true }).click();
@@ -146,12 +177,14 @@ test("PA-11 a–b asigna, revoca y registra el cambio de acceso", async ({ page,
   await page.getByRole("button", { name: "Guardar acceso" }).click();
   await expect(page.getByText("Acceso actualizado.")).toBeVisible();
   expect(await (await readAccess()).json()).toMatchObject({ rol: "Administrador", permisos: ["auditoria.consultar"] });
+  expect((await request.get(backend + "/api/auditorias", { headers: await signIn("manuela") })).status()).toBe(200);
   await page.reload();
   await expect(auditPermission).toBeChecked();
   await page.getByRole("radio", { name: "Ciudadano", exact: true }).check();
   await page.getByRole("button", { name: "Guardar acceso" }).click();
   await expect(page.getByText("Acceso actualizado.")).toBeVisible();
   expect(await (await readAccess()).json()).toMatchObject({ rol: "Ciudadano", permisos: [] });
+  expect((await request.get(backend + "/api/auditorias", { headers: await signIn("manuela") })).status()).toBe(403);
   await page.reload();
   await expect(auditPermission).toBeVisible();
   await expect(auditPermission).not.toBeChecked();
@@ -159,7 +192,16 @@ test("PA-11 a–b asigna, revoca y registra el cambio de acceso", async ({ page,
   await expect(page.getByRole("cell", { name: "CambiarAcceso" })).toHaveCount(2);
 });
 
-test("PA-12 a–c cambia capacidad y rechaza interrupciones de citas y retenciones", async ({ page }) => {
+test("PA-12 a–c cambia capacidad y rechaza interrupciones de citas y retenciones", async ({ page, request }) => {
+  const limited = await request.post(backend + "/api/auth/login", {
+    data: { correo: "limited-c@example.invalid", contrasena: "Fixture123" },
+  });
+  expect(limited.ok()).toBe(true);
+  const forbidden = await request.patch(backend + "/api/centros/" + id(1), {
+    headers: { Authorization: "Bearer " + (await limited.json()).accessToken },
+    data: { nombre: "Centro de aceptación", direccion: "Santo Domingo", activo: false },
+  });
+  expect(forbidden.status()).toBe(403);
   await login(page);
   await page.goto("/admin/centros/" + id(1));
   await expect(page.getByText(/Capacidad simultánea/)).toContainText("1");
@@ -233,8 +275,11 @@ test("PA-05b / RAE-02 crea una versión futura y conserva M anterior", async ({ 
     .fill(dominicanDay(new Date(Date.now() + 2 * 86_400_000)) + "T12:00");
   await page.getByRole("button", { name: "Crear versión" }).click();
   await expect(page.getByText("Nueva versión de M registrada.")).toBeVisible();
-  await expect(page.getByRole("cell", { name: "4", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "3", exact: true })).toBeVisible();
+  const table = page.getByRole("table", { name: "Versiones de M" });
+  await expect(table.getByRole("row").filter({ hasText: "regla-1" }).getByRole("cell")).toHaveText([
+    "regla-1", "3", "4", "No disponible", /\d/,
+  ]);
+  await expect(table.getByRole("row").filter({ hasText: "inicial" })).toContainText("Sin versión anterior");
 });
 
 async function listen(server: Server) {
@@ -274,7 +319,7 @@ test("el proxy E2E transmite respuestas completas y cierra las truncadas", async
   }
 });
 
-test("PA-13 a–b restringe el registro a auditoría global y entrega únicamente columnas de lectura", async ({ page }) => {
+test("PA-13 a–b protege registro y detalle, omite secretos y usa cursores", async ({ page }) => {
   await login(page, "local-c");
   await expect(page.getByRole("link", { name: "Auditoría" })).toHaveCount(0);
   await page.goto("/admin/auditoria");
@@ -294,13 +339,101 @@ test("PA-13 a–b restringe el registro a auditoría global y entrega únicament
   await login(page);
   const document = await page.goto("/admin/auditoria?desde=2026-11-26&hasta=2026-11-26");
   const table = page.getByRole("table", { name: "Registro de auditoría" });
-  await expect(table.getByRole("columnheader")).toHaveCount(6);
+  await expect(table.getByRole("columnheader")).toHaveCount(7);
   await expect(table.getByRole("cell", { name: "Proceso del sistema" })).toBeVisible();
   await expect(table.getByRole("cell", { name: "corr-fixture-01" })).toBeVisible();
   expect(await document?.text()).not.toContain("fixture-only-snapshot");
   await expect(table.getByRole("button")).toHaveCount(0);
+  await table.getByRole("link", { name: "Ver evento" }).click();
+  const detail = await page.request.get(page.url());
+  expect(await detail.text()).not.toMatch(/fixture-only-(key|snapshot)/);
+  await expect(page.getByRole("heading", { name: "Detalle del evento" })).toBeVisible();
+  await page.getByRole("link", { name: "Volver al registro" }).click();
   const audit = page.getByRole("region", { name: "Registro de auditoría" });
   await audit.getByRole("textbox", { name: "Operación", exact: true }).fill("No existe");
   await audit.getByRole("button", { name: "Filtrar auditoría" }).click();
   await expect(audit.getByText("Sin datos", { exact: true })).toBeVisible();
+  await page.goto("/admin/auditoria?desde=2026-11-24&hasta=2026-11-24");
+  await expect(table.getByRole("row")).toHaveCount(21);
+  await page.getByRole("link", { name: "Siguiente" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("cursor") === "fixture/next+=");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByRole("cell", { name: "corr-page-0" })).toBeVisible();
+  await page.getByRole("link", { name: "Primera página" }).click();
+  await expect(table.getByRole("row")).toHaveCount(21);
+  await page.goto("/admin/auditoria?desde=2026-11-24&hasta=2026-11-24&cursor=caducado");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("cursor actual");
+  await expect(page.getByLabel("Desde (Santo Domingo)")).toHaveValue("2026-11-24");
+  await page.getByRole("link", { name: "Volver a la primera página" }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has("cursor") && url.searchParams.get("desde") === "2026-11-24");
+  await expect(table.getByRole("row")).toHaveCount(21);
+});
+
+test("IH-01 / RS-02 mide los tres portales y verifica teclado y tacto", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const widths = info.project.name === "tablet-touch-section-c" ? [768, 1024] : [390, 768, 1024, 1440, 720];
+  const evidence = [];
+
+  for (const account of ["ciudadano", "inspector", "owner-c"]) {
+    await login(page, account);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      const menu = page.getByRole("button", { name: "Menú del portal" });
+      const nav = page.getByRole("navigation", { name: "Portal" });
+      if (width < 1024) {
+        await expect(nav).toBeHidden();
+        await menu.focus();
+        await page.keyboard.press("Enter");
+        await expect(menu).toHaveAttribute("aria-expanded", "true");
+        await expect(nav.locator('a[aria-current="page"]')).toBeVisible();
+        await page.keyboard.press("Tab");
+        await expect(nav.getByRole("link").first()).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeFocused();
+        await expect(nav).toBeHidden();
+      } else {
+        await expect(menu).toBeHidden();
+        await expect(nav).toBeVisible();
+        const lateral = (await nav.boundingBox())!;
+        const main = (await page.getByRole("main").boundingBox())!;
+        expect(lateral.width).toBe(280);
+        expect(main.x - lateral.x - lateral.width).toBe(24);
+      }
+      const metrics = await page.evaluate(() => {
+        const main = document.querySelector("main")!.getBoundingClientRect();
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const logout = Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Cerrar sesión")!;
+        return { viewport: window.innerWidth, documentWidth: document.documentElement.scrollWidth,
+          mainTop: main.top + scrollY, headerBottom: header.bottom + scrollY, target: logout.getBoundingClientRect().height };
+      });
+      expect(metrics.documentWidth).toBeLessThanOrEqual(metrics.viewport);
+      expect(metrics.mainTop).toBeGreaterThanOrEqual(metrics.headerBottom);
+      if (account === "inspector") expect(metrics.target).toBeGreaterThanOrEqual(44);
+      evidence.push({ account, width, ...metrics });
+      await page.evaluate(() => scrollTo(0, 0));
+      await info.attach(account + "-" + width, { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
+    }
+    if (account === "ciudadano") {
+      await page.goto("/ciudadano/soporte");
+      const main = page.getByRole("main");
+      const card = main.getByRole("heading", { name: "Asistente de AutoCheck" }).locator("..");
+      const bounds = (await main.boundingBox())!;
+      const panel = (await card.boundingBox())!;
+      expect(Math.abs((panel.x + panel.width / 2) - (bounds.x + bounds.width / 2))).toBeLessThan(2);
+      const trigger = main.getByRole("button", { name: "Abrir asistencia" });
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const drawer = page.getByRole("dialog", { name: "Asistente de AutoCheck" });
+      await expect(drawer.getByRole("button", { name: "Cerrar", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(drawer.getByRole("textbox", { name: "Consulta" })).toBeFocused();
+      await info.attach("soporte-drawer", { body: await page.screenshot(), contentType: "image/png" });
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page).toHaveURL("/login");
+  }
+  await info.attach("medidas", { body: JSON.stringify(evidence, null, 2), contentType: "application/json" });
 });

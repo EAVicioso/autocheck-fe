@@ -84,6 +84,8 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/ses
       case "actividad": {
         if (!session.access()) return bffResponse(401);
         const result = await session.api(true).request("POST /api/auth/actividad", {}, { signal });
+        // An activity response can arrive after a newer sign-in has set cookies.
+        if (!result.ok && result.kind === "application-session") return relay(result);
         return session.commit(relay(result));
       }
       case "realtime": {

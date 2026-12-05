@@ -2,6 +2,7 @@ import "server-only";
 import { Suspense, type ReactNode } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import type { ZodType } from "zod";
 import { AlertBanner, LoadingSkeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/layout";
 import { requireRole } from "@/features/identity/guards";
@@ -37,8 +38,15 @@ Promise<Operations[K]["success"]["body"]> {
   return result.body;
 }
 
+export function readSectionPayload<T>(schema: ZodType<T>, body: unknown): T {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new RequestFailure("protocol");
+  return parsed.data;
+}
+
 type SectionProps = {
   title: string;
+  description?: string;
   access: Parameters<typeof hasAdminAccess>[1];
   render(context: { api: SectionApi; profile: SessionProfile }): Promise<ReactNode>;
 };
@@ -60,7 +68,7 @@ async function SectionContent({ access, render }: SectionProps) {
 
 export function AdminSection(props: SectionProps) {
   return <>
-    <PageHeader title={props.title} />
+    <PageHeader title={props.title} description={props.description} />
     <Suspense fallback={<LoadingSkeleton />}>
       <SectionContent {...props} />
     </Suspense>

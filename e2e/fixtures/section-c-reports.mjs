@@ -8,7 +8,7 @@ const day = (utc) => {
 const compare = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 const cutoff = "2026-11-26T04:00:00.000Z";
 const id = (value) => "00000000-0000-4000-8000-" + String(value).padStart(12, "0");
-export const reportIds = { center: id(1), rampA: id(11), rampB: id(12), inspector: id(21), low: id(22), all: id(23) };
+export const reportIds = { center: id(1), rampA: id(11), rampB: id(12), inspector: id(21), low: id(22), all: id(23), incomplete: id(24) };
 
 function inspections(inspectorId, count, rejected, startId) {
   return Array.from({ length: count }, (_, index) => ({
@@ -23,6 +23,7 @@ const sample = [
   ...inspections(reportIds.inspector, 22, [0, 21], 101),
   ...inspections(reportIds.low, 21, [0, 1], 201),
   ...inspections(reportIds.all, 21, [], 301),
+  ...inspections(reportIds.incomplete, 20, [], 401),
 ];
 const inputs = [...sample, sample[0], { ...sample[0], id: id(999), estado: "ABIERTA" }].reverse();
 const closed = [...new Map(inputs.filter((row) => row.estado === "CERRADA").map((row) => [row.id, row])).values()];
