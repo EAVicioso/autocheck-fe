@@ -120,16 +120,15 @@ La pasarela académica de IS-03 conserva las salidas simuladas. Los campos de ta
 
 Next.js y `eslint-config-next` pasan de `16.4.6` a `16.5.0`. La [política de soporte](https://nextjs.org/support-policy) marca 16.x como LTS activa y la [versión del registro oficial](https://www.npmjs.com/package/next/v/16.5.0) coincide con `latest`. React 19.3.0 cumple las dependencias pares. Se aplicaron parches a las dos dependencias transitivas de desarrollo detectadas por npm audit, sin alterar dependencias directas de producción adicionales. La verificación de registro cubre teclado, foco al cambiar de paso, ancho del documento, controles táctiles y las reglas evaluadas por axe-core en el contenido principal a 390, 768, 1024 y 1440 px.
 
-Verificación local de esta entrega: tipado, lint, build y contrato generado aprobados. Pasaron 135 pruebas unitarias y 37 E2E de la suite rápida, con un recorrido reservado a la API .NET. La auditoría npm quedó en cero hallazgos. La prueba de axe-core pasó también por separado en los cuatro anchos.
+Verificación local del HEAD original `bd0435d`: tipado, lint, build y contrato generado aprobados. Pasaron 135 pruebas unitarias y 37 E2E de la suite rápida, con un recorrido reservado a la API .NET. La auditoría npm quedó en cero hallazgos. La prueba de axe-core pasó también por separado en los cuatro anchos.
 
 La prueba de reserva selecciona un bloque disponible del centro sembrado. CI ejecuta Chromium de escritorio en dos grupos con instancias separadas. Cuando los recorridos del portal o de captura reciben un 429 por la cuota de autenticación por IP, reintentan una sola vez después del plazo indicado por la API.
 
 ### Coordinación de los dos PR
 
-1. Fusionar [autocheck-api#19](https://github.com/EAVicioso/autocheck-api/pull/19) y comprobar la migración en staging.
-2. Copiar el SHA de integración que quedó en `main` de la API. Actualizar `with.ref` del checkout `EAVicioso/autocheck-api` de `.github/workflows/ci.yml` en la rama `feat/a-cierre-bloque-a`. Durante la revisión se fija el commit `895518057279831d58185129dc29e1fad480f75d`, que ya incluye la cédula.
-3. Ejecutar CI del [frontend #11](https://github.com/EAVicioso/autocheck-fe/pull/11) con ese SHA, fusionar y coordinar los despliegues. El formulario anterior omite un campo que la API nueva exige. El formulario nuevo envía un campo que la API anterior rechaza. Usar una ventana de corte para el registro durante el intercambio de versiones.
-4. En staging, registrar un ciudadano con una cédula sintética, repetir el documento con otro correo para verificar el error, entrar con correo y contraseña y consultar el perfil. Como administrador autorizado, comprobar la cédula en Usuarios y roles. Después, completar una cita sandbox, cerrar la inspección y abrir el certificado por QR. Un perfil legado debe seguir operativo y mostrar «Sin registrar».
+1. [autocheck-api#19](https://github.com/EAVicioso/autocheck-api/pull/19) se integró en `main` con el SHA `79c1da878027e2b56e018afec1dd9592db8f983c`. CI del frontend construye la API desde ese checkout.
+2. Tras verificar CI y obtener la aprobación humana del [frontend #11](https://github.com/EAVicioso/autocheck-fe/pull/11), coordinar los despliegues. El formulario anterior omite un campo que la API nueva exige. El formulario nuevo envía un campo que la API anterior rechaza. Usar una ventana de corte para el registro durante el intercambio de versiones.
+3. En staging, registrar un ciudadano con una cédula sintética, repetir el documento con otro correo para verificar el error, entrar con correo y contraseña y consultar el perfil. Como administrador autorizado, comprobar la cédula en Usuarios y roles. Después, completar una cita sandbox, cerrar la inspección y abrir el certificado por QR. Un perfil legado debe seguir operativo y mostrar «Sin registrar».
 
 ## Verificación adicional
 
