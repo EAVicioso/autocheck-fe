@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
+import { request as httpRequest } from "node:http";
 import tls from "node:tls";
 import { frontendProxy } from "./frontend-proxy.mjs";
 
@@ -12,6 +13,15 @@ const sessions = new Map();
 const recovery = new Map();
 const usedRecoveryHashes = new Set();
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const realtimeHost = "realtime-dev.supabase-realtime";
+const hostedRealtime = process.env.AUTOCHECK_E2E_REALTIME_URL;
+const hostedKey = process.env.AUTOCHECK_E2E_REALTIME_SECRET_KEY;
+if (hostedRealtime && (new URL(hostedRealtime).protocol !== "https:" || !hostedKey)) {
+  throw new Error("Hosted Realtime requires an HTTPS URL and server key for the isolated test project.");
+}
+const realtimeKey = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ role: "service_role", exp: 4102444800 });
+const realtimeToken = realtimeKey + "." + createHmac("sha256", "autocheck-realtime-fixture-key-only-32bytes")
+  .update(realtimeKey).digest("base64url");
 
 function issue(user, sessionId = randomUUID(), refreshable = true) {
   const claims = {
@@ -84,7 +94,21 @@ createServer(keys, async (request, response) => {
       user.password = input.password;
       return json(response, 200, { id: user.id });
     }
-    if (pathname === "/realtime/v1/api/broadcast") return json(response, 200, {});
+    if (pathname === "/realtime/v1/api/broadcast") {
+      const destination = hostedRealtime ? new URL("/realtime/v1/api/broadcast", hostedRealtime) :
+        "http://" + realtimeHost + ":4000/api/broadcast";
+      const headers = { "Content-Type": "application/json" };
+      const key = hostedRealtime ? hostedKey : realtimeToken;
+      if (hostedRealtime) headers.apikey = key;
+      if (!key.startsWith("sb_secret_")) headers.Authorization = "Bearer " + key;
+      const result = await fetch(destination, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(input),
+      });
+      response.writeHead(result.status, { "Content-Type": "application/json" }).end(await result.text());
+      return;
+    }
     if (pathname.startsWith("/v1beta/models/") && pathname.endsWith(":generateContent")) {
       const question = input.contents?.[0]?.parts?.[0]?.text;
       // Exercise the upstream failure path. Other requests return typed Gemini content.
@@ -99,7 +123,32 @@ createServer(keys, async (request, response) => {
 }).listen(443, "0.0.0.0");
 
 // The Compose browser suite runs production cookies on HTTPS, including WebKit.
-createServer(keys, frontendProxy("frontend", 3400)).listen(3400, "0.0.0.0");
+const web = createServer(keys, frontendProxy("frontend", 3400));
+web.on("upgrade", (request, socket, head) => {
+  const url = new URL(request.url, "https://providers");
+  if (url.pathname !== "/realtime/v1/websocket") return socket.destroy();
+  const upstream = httpRequest({
+    hostname: realtimeHost, port: 4000, path: "/socket/websocket" + url.search,
+    headers: { ...request.headers, host: realtimeHost },
+  });
+  upstream.on("upgrade", (response, connection, buffered) => {
+    socket.write("HTTP/1.1 101 Switching Protocols\r\n");
+    for (const [name, value] of Object.entries(response.headers)) socket.write(name + ": " + value + "\r\n");
+    socket.write("\r\n");
+    if (buffered.length) socket.write(buffered);
+    if (head.length) connection.write(head);
+    connection.on("error", () => socket.destroy());
+    connection.on("close", () => socket.destroy());
+    socket.on("close", () => connection.destroy());
+    socket.pipe(connection).pipe(socket);
+  });
+  upstream.on("response", (response) => { response.resume(); socket.destroy(); });
+  upstream.on("error", () => socket.destroy());
+  socket.on("error", () => upstream.destroy());
+  socket.on("close", () => upstream.destroy());
+  upstream.end();
+});
+web.listen(3400, "0.0.0.0");
 
 tls.createServer(keys, (socket) => {
   socket.setEncoding("utf8");

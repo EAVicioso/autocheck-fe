@@ -38,6 +38,7 @@ test("landing, alta, recuperación y restablecimiento ejecutan el esqueleto", as
   await expect(page.getByRole("button", { name: "Enviar consulta" })).toHaveCount(0);
   await page.getByRole("link", { name: "Registrarme" }).click();
   await page.getByLabel("Nombre").filter({ visible: true }).fill("Fixture");
+  await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByLabel("Correo electrónico").filter({ visible: true }).fill("nuevo@example.invalid");
   await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("ñññññññ١");
   await page.getByRole("button", { name: "Registrarme" }).click();

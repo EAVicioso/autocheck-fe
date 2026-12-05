@@ -21,6 +21,7 @@ test("rechaza un enlace inválido y canjea una recuperación válida una sola ve
   await expect(page.getByRole("alert").filter({ hasText: /recuperación no es válido/ })).toBeVisible();
   const login = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena } });
   expect(login.status()).toBe(200);
+  const { accessToken } = await login.json();
 
   const token = "e2e-reset:" + correo;
   await page.goto("/restablecimiento?" + new URLSearchParams({ TokenHash: token }));
@@ -32,6 +33,10 @@ test("rechaza un enlace inválido y canjea una recuperación válida una sola ve
   })).status()).toBe(401);
   const updatedLogin = await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena: nueva } });
   expect(updatedLogin.status()).toBe(200);
+  expect((await request.get(endpoint("/api/usuarios/me"), {
+    headers: { Authorization: "Bearer " + accessToken },
+  })).status()).toBe(401);
+  expect((await request.post(endpoint("/api/auth/login"), { data: { correo, contrasena } })).status()).toBe(401);
 });
 
 test("el portal guarda un perfil ciudadano y mantiene navegación accesible en móvil", async ({ page, request }, info) => {

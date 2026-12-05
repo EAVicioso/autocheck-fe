@@ -70,6 +70,7 @@ test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita",
       await visitor.goto(new URL("/registro", appointmentUrl).href);
       const email = "cita-ajena-" + randomUUID() + "@example.test";
       await visitor.getByLabel("Nombre").filter({ visible: true }).fill("Otro Ciudadano");
+      await visitor.getByRole("button", { name: "Continuar" }).click();
       await visitor.getByLabel("Correo electrónico").filter({ visible: true }).fill(email);
       await visitor.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill("Fixture123");
       await visitor.getByRole("button", { name: "Registrarme" }).click();
@@ -187,6 +188,14 @@ test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ 
 
   await login(page);
   const link = "/ciudadano/citas/nueva?inspeccionAnteriorId=" + inspection.id;
+  for (const invalid of [
+    "/ciudadano/citas/nueva?inspeccionAnteriorId=invalido",
+    link + "&anterior=" + randomUUID(),
+  ]) {
+    await page.goto(invalid);
+    await expect(page.getByRole("main").getByRole("alert")
+      .filter({ hasText: "El enlace de reinspección es inválido." })).toBeVisible();
+  }
   await page.goto(link + "&vehiculo=" + randomUUID());
   await expect(page.getByRole("main").getByRole("alert")
     .filter({ hasText: "La inspección indicada no está disponible para reinspección." })).toBeVisible();

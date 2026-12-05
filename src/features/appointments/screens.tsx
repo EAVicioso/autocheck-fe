@@ -67,7 +67,11 @@ export async function BookingScreen({ search }: { search: Search }) {
   if (!actor) return <AlertBanner variant="error">No se pudo validar la sesión.</AlertBanner>;
   let vehicle = idOf(search.vehiculo);
   const center = idOf(search.centro);
-  const previous = idOf(search.anterior ?? search.inspeccionAnteriorId);
+  const previous = idOf(search.inspeccionAnteriorId ?? search.anterior);
+  const hasPrevious = search.inspeccionAnteriorId !== undefined || search.anterior !== undefined;
+  if (hasPrevious && (!previous || (search.anterior !== undefined && idOf(search.anterior) !== previous))) {
+    return <AlertBanner variant="error">El enlace de reinspección es inválido.</AlertBanner>;
+  }
   if (previous) {
     const result = await portalRequest("GET /api/inspecciones/{id}", { params: { id: previous } });
     if (!result?.ok) {

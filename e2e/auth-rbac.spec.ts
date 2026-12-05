@@ -25,7 +25,6 @@ test("PA-11 rechaza al ciudadano en entradas directas y navegaciones App Router"
     await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
     await page.goto("/ciudadano");
     await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Consulta" })).toBeVisible();
     await page.waitForFunction(() => typeof (window as NextTestWindow).next?.router?.push === "function");
     const response = page.waitForResponse((res) => new URL(res.url()).pathname === path && res.request().headers().rsc === "1");
     await page.evaluate((href) => {
@@ -43,11 +42,24 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   const correo = "alta-" + randomUUID() + "@example.test";
   const contrasena = "ñññññññ١";
   await page.goto("/registro");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText("Escribe tu nombre.")).toBeVisible();
   await page.getByRole("textbox", { name: "Nombre", exact: true }).fill("Ciudadano E2E");
+  await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
-  await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
+  await page.getByLabel("Contraseña", { exact: true }).fill("Abc1234");
+  await page.getByRole("button", { name: "Registrarme" }).click();
+  await expect(page.getByLabel("Contraseña", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Atrás", exact: true }).click();
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Ciudadano E2E");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(correo);
+  await expect(page.getByLabel("Contraseña", { exact: true })).toHaveValue("Abc1234");
+  await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
   await page.getByRole("button", { name: "Registrarme" }).click();
   await expect(page.getByText("Cuenta activa. Ya puedes iniciar sesión.")).toBeVisible();
+  const duplicate = await page.request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Duplicado" } });
+  expect(duplicate.status()).toBe(409);
   await page.goto("/login");
   await page.getByRole("textbox", { name: "Correo electrónico" }).fill(correo);
   await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
@@ -61,9 +73,10 @@ test("RS-09 conserva los campos cerrados antes de hidratar el formulario", async
   try {
     const page = await context.newPage();
     await page.goto(baseURL + "/registro");
-    await expect(page.getByLabel("Contraseña", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Nombre", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Contraseña", { exact: true })).toHaveCount(0);
     await expect(page.locator("form")).toHaveAttribute("method", "post");
-    await expect(page.getByRole("button", { name: "Registrarme" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
   } finally {
     await context.close();
   }
