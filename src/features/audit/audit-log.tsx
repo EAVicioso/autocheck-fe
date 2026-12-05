@@ -5,7 +5,7 @@ import { AlertBanner } from "@/components/ui/feedback";
 import { Card } from "@/components/ui/layout";
 import { sectionAccess } from "@/core/access";
 import { pageSize, searchHref, uuid, type SearchParams } from "@/core/search";
-import { AdminSection, readSectionPayload, sectionData } from "@/core/section-server";
+import { AdminSection, readSectionPayload, sectionData, SectionApiError } from "@/core/section-server";
 import { dominicanDateTime } from "@/shared/dates/dominican";
 import { auditDateBounds, auditFilters } from "./audit-filters";
 
@@ -51,10 +51,19 @@ export function AuditLog({ search }: { search: Promise<SearchParams> }) {
         </div>)}</dl>
       </Card>;
     }
-    const log = readSectionPayload(auditPage, await sectionData(api, "GET /api/auditorias", { query: {
+    const response = await sectionData(api, "GET /api/auditorias", { query: {
       ...auditDateBounds(filters), operacion: operacion || undefined, entidad: entidad || undefined, actorId,
       cursor, tamano: pageSize, orden: "fechaUtc", direccion: "desc",
-    } }));
+    } }).catch((error: unknown) => {
+      if (cursor && error instanceof SectionApiError && error.status === 400 && error.code === "CURSOR_INVALIDO") return null;
+      throw error;
+    });
+    if (response === null) return <Card className="space-y-4">
+      {fields}
+      <AlertBanner variant="error">No se puede abrir esta página del registro con el cursor actual.</AlertBanner>
+      <ButtonLink href={searchHref(path, filters)}>Volver a la primera página</ButtonLink>
+    </Card>;
+    const log = readSectionPayload(auditPage, response);
 
     return <Card><DataTable<AuditRow> caption="Registro de auditoría" filters={fields} columns={[
       ...auditColumns,
