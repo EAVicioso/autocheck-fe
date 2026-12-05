@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { SessionProvider } from "@/features/identity/session-context";
+import { SessionProvider, useSession } from "@/features/identity/session-context";
 import { AssistanceLauncher } from "./widget-slot";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -34,4 +34,34 @@ it("abre el drawer y envía una consulta validada con perfil activo", async () =
   expect(fetcher.mock.calls[1][1]?.body).toBe('{"consulta":"Horario"}');
   await user.click(screen.getByRole("button", { name: "Cerrar" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("revalida el perfil compartido antes de ofrecer un reintento de asistencia", async () => {
+  const profile = { id: "fixture", rol: "Administrador", permisos: [], centroId: null };
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(profile))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ ...profile, permisos: ["auditoria.consultar"] }));
+  vi.stubGlobal("fetch", fetcher);
+
+  function Permissions() {
+    const { profile } = useSession();
+    return <output aria-label="Permisos">{profile?.permisos.join(", ")}</output>;
+  }
+
+  const user = userEvent.setup();
+  const { container } = render(<SessionProvider><Permissions /><AssistanceLauncher /></SessionProvider>);
+  const launcher = await screen.findByRole("button", { name: "Abrir asistencia" });
+  const dialog = container.querySelector("dialog")!;
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; };
+  await user.click(launcher);
+  await user.type(screen.getByRole("textbox", { name: "Consulta" }), "Horario");
+  await user.click(screen.getByRole("button", { name: "Enviar consulta" }));
+
+  expect(await screen.findByRole("button", { name: "Reintentar consulta" })).toBeVisible();
+  expect(screen.getByLabelText("Permisos")).toHaveTextContent("auditoria.consultar");
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    "/api/session/perfil", "/api/asistencia", "/api/session/perfil",
+  ]);
 });

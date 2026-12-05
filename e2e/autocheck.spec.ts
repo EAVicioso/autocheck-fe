@@ -143,6 +143,20 @@ test("la primera interacción tras vencer el JWT registra actividad de la sesió
   expect(await setSessionClock(page, rotated, {})).toMatchObject({ refreshes: 1, activity: 1 });
 });
 
+test("una actividad expirada devuelve el error sin modificar las cookies", async ({ page }) => {
+  await login(page, "ciudadano");
+  await expect(page.getByRole("button", { name: "Abrir asistencia" })).toBeVisible();
+  const access = await accessCookie(page);
+  await setSessionClock(page, access, { inactiveMs: limits.inactivitySeconds[1] * 1000 });
+
+  const activity = await page.request.post("/api/session/actividad", { headers: { Origin: app } });
+  expect(activity.status()).toBe(401);
+  expect(await activity.json()).toMatchObject({ codigo: "SESION_EXPIRADA" });
+  expect(activity.headers()["set-cookie"]).toBeUndefined();
+  await page.goto("/ciudadano");
+  await expect(page).toHaveURL("/sesion-expirada");
+});
+
 test("el BFF rechaza CSRF y logout revoca y elimina cookies", async ({ page }) => {
   await login(page, "ciudadano");
   await expect(page).toHaveURL("/ciudadano");

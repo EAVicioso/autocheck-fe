@@ -26,6 +26,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const transitioning = useRef(false);
   const generation = useRef(0);
 
+  const installProfile = useCallback((profile: SessionProfile) => {
+    generation.current++;
+    setSession({ status: "active", profile });
+  }, []);
+
   const clear = useCallback((expired = false) => {
     generation.current++;
     setSession({ status: expired ? "expired" : "anonymous", profile: null });
@@ -41,7 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const revision = generation.current;
     pending.current ??= sessionAction("perfil", undefined).then((profile) => {
       if (revision !== generation.current) return null;
-      setSession({ status: "active", profile });
+      installProfile(profile);
       return profile;
     }).catch((error: unknown) => {
       if (revision !== generation.current) return null;
@@ -53,7 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return null;
     }).finally(() => { pending.current = null; });
     return pending.current;
-  }, [clear]);
+  }, [clear, installProfile]);
 
   useEffect(() => {
     // Protected pages validate the session before mounting SessionControls.
@@ -80,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await pending.current;
       const profile = await sessionAction("login", body);
-      setSession({ status: "active", profile });
+      installProfile(profile);
       return profile;
     } finally {
       transitioning.current = false;
@@ -100,10 +105,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function recordActivity() {
     if (session.status !== "active" || transitioning.current) return false;
+    const revision = generation.current;
     try {
       await sessionAction("actividad", undefined);
-      return true;
+      return revision === generation.current && !transitioning.current;
     } catch (error) {
+      if (revision !== generation.current || transitioning.current) return false;
       if (error instanceof SessionActionError && error.status === 401) {
         if (error.problem?.codigo === "SESION_EXPIRADA") clear(true);
         else await revalidate();

@@ -7,7 +7,6 @@ import { ChatbotWidget } from "@/components/ui/chatbot-widget";
 import { Button } from "@/components/ui/controls";
 import { Drawer } from "@/components/ui/dialog";
 import { useSession } from "@/features/identity/session-context";
-import { sessionAction, SessionActionError } from "@/features/identity/bff-client";
 
 export function AssistanceSlot() {
   const path = usePathname();
@@ -23,23 +22,10 @@ function ActiveAssistance({ floating }: { floating: boolean }) {
   const session = useSession();
   const [open, setOpen] = useState(false);
   async function recoverSession(signal: AbortSignal) {
-    // The assistance DTO intentionally collapses both upstream 401 variants.
-    // The profile endpoint classifies the rejection and commits cookie changes.
-    try {
-      const profile = await sessionAction("perfil", undefined, signal);
-      if (signal.aborted) return "unavailable" as const;
-      if (profile.id !== session.profile?.id) {
-        session.clear();
-        return "invalid" as const;
-      }
-      return "renewed" as const;
-    } catch (error) {
-      if (!signal.aborted && error instanceof SessionActionError && [401, 403, 404].includes(error.status)) {
-        session.clear(error.problem?.codigo === "SESION_EXPIRADA");
-        return "invalid" as const;
-      }
-      return "unavailable" as const;
-    }
+    if (signal.aborted) return "unavailable" as const;
+    const profile = await session.revalidate();
+    if (signal.aborted || (profile && profile.id !== session.profile?.id)) return "invalid" as const;
+    return profile ? "renewed" as const : "unavailable" as const;
   }
   return <div className={floating ? "h-20" : undefined}>
     <Button size="touch" aria-haspopup="dialog" onClick={() => setOpen(true)}
