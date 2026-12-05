@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver } from "react-hook-form";
@@ -43,6 +43,7 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
   const [done, setDone] = useState(false);
   const ready = useHydrated();
   const [section, setSection] = useState(0);
+  const sectionId = useId();
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const previousSection = useRef(0);
   const errorFocus = useRef<Path<T> | null>(null);
@@ -61,7 +62,7 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
     previousSection.current = section;
   }, [section, formState.isSubmitting, setFocus]);
 
-  const submitAll = handleSubmit(async (values) => {
+  async function submitAll(values: T) {
     setMessage("");
     try {
       const feedback = await submit(values);
@@ -96,10 +97,7 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
       }
       setMessage(firstError && sections ? "Revisa el campo indicado." : problem?.detail ?? problem?.title ?? fallback);
     }
-  }, (errors) => {
-    const invalid = fields.find(({ name }) => errors[name]);
-    if (invalid) setSection(invalid.section ?? 0);
-  });
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,14 +108,18 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
       if (valid) setSection(section + 1);
       return;
     }
-    await submitAll(event);
+    await handleSubmit(submitAll, (errors) => {
+      const invalid = fields.find(({ name }) => errors[name]);
+      if (invalid) setSection(invalid.section ?? 0);
+    })(event);
   }
 
   return (
-    <form className="space-y-4" method="post" noValidate onSubmit={onSubmit}>
+    <form className="space-y-4" method="post" noValidate onSubmit={onSubmit} aria-busy={formState.isSubmitting}>
       {progress && <Stepper steps={progress} current={done ? progress.length : section} label="Progreso del formulario" />}
-      {(!done || !sections) && <fieldset disabled={!ready || formState.isSubmitting} className="space-y-4">
-        {sections && <h2 ref={sectionHeading} tabIndex={-1} className="text-lg font-semibold">{sections[section]}</h2>}
+      {(!done || !sections) && <fieldset disabled={!ready || formState.isSubmitting} className="space-y-4"
+        aria-labelledby={sections ? sectionId : undefined}>
+        {sections && <h2 id={sectionId} ref={sectionHeading} tabIndex={-1} className="text-lg font-semibold">{sections[section]}</h2>}
         {activeFields.map(({ name, label, type = "text", autoComplete, document, hint }) => type === "hidden"
           ? <Input key={name} type="hidden" {...register(name)} />
           : <FormField key={name} control={control} name={name} label={label} hint={hint}>
@@ -125,8 +127,10 @@ function IdentityForm<T extends FieldValues>({ resolver, defaults, fields, label
               : <Input {...field} type={type} autoComplete={autoComplete} />}
           </FormField>)}
         <div className="flex flex-wrap gap-2">
-          {section > 0 && <Button type="button" variant="secondary" onClick={() => setSection(section - 1)}>Atrás</Button>}
-          <Button type="submit" disabled={done}>{canContinue ? "Continuar" : label}</Button>
+          {section > 0 && <Button type="button" variant="secondary" size="touch" onClick={() => setSection(section - 1)}>Atrás</Button>}
+          <Button type="submit" size={sections ? "touch" : "default"} disabled={done}>
+            {sections && formState.isSubmitting ? "Registrando…" : canContinue ? "Continuar" : label}
+          </Button>
         </div>
       </fieldset>}
       {message && <AlertBanner variant={done ? "notice" : "error"}>{message}</AlertBanner>}

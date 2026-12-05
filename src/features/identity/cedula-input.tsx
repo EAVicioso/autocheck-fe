@@ -24,7 +24,8 @@ export function CedulaInput({ value, onChange, ...props }: Omit<ComponentProps<t
         beforeCaret = removed;
       }
       if (digits.length > 11) {
-        digits = previous.length === 11 && inputType !== "insertFromPaste" ? previous : digits.slice(0, 11);
+        beforeCaret = Math.max(0, beforeCaret - (digits.length - 11));
+        digits = previous.length === 11 ? previous : digits.slice(0, 11);
       }
       const next = format(digits);
       let position = 0;

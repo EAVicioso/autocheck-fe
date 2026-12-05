@@ -74,8 +74,8 @@ export async function ProfileScreen({ edit = false, saved = false }: { edit?: bo
     {saved && <AlertBanner>Perfil actualizado.</AlertBanner>}
     <Card className="max-w-2xl space-y-5">
       <div className="flex items-center gap-4">
-        <span className="grid size-14 place-items-center rounded-full bg-brand-tint"><UserRound aria-hidden /></span>
-        <div><h2 className="text-xl font-semibold">{user.nombre}</h2><p className="text-sm text-muted">{user.rol}</p></div>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-tint"><UserRound aria-hidden /></span>
+        <div className="min-w-0"><h2 className="wrap-anywhere text-xl font-semibold">{user.nombre}</h2><p className="text-sm text-muted">{user.rol}</p></div>
       </div>
       {edit ? <>
         <ProfileForm save={saveProfile.bind(null, user.version)} values={{ nombre: user.nombre, celular: user.celular }} />

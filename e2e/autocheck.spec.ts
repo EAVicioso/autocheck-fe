@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { limits } from "./fixtures/srs";
 
@@ -55,6 +56,31 @@ test("landing, alta, recuperación y restablecimiento ejecutan el esqueleto", as
   await page.getByRole("button", { name: "Restablecer contraseña" }).click();
   await expect(page.getByText("Contraseña restablecida. Inicia sesión de nuevo.")).toBeVisible();
   await expect(page).toHaveURL("/restablecimiento");
+});
+
+test("el registro admite teclado, objetivos táctiles y WCAG AA en cuatro anchos", async ({ page }) => {
+  test.setTimeout(60_000);
+  const scan = async () => {
+    const result = await new AxeBuilder({ page }).include("main")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(result.violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  };
+  for (const width of [390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/registro");
+    await page.getByLabel("Nombre", { exact: true }).fill("Ciudadano de prueba");
+    await page.getByLabel("Cédula", { exact: true }).fill("90000001001");
+    const next = page.getByRole("button", { name: "Continuar" });
+    expect((await next.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await scan();
+    await next.press("Enter");
+    await expect(page.getByRole("heading", { name: "Datos de acceso" })).toBeFocused();
+    await scan();
+    await page.getByRole("button", { name: "Atrás", exact: true }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Datos personales" })).toBeFocused();
+    await expect(page.getByLabel("Cédula", { exact: true })).toHaveValue("900-0000100-1");
+  }
 });
 
 test("cada entrada protegida exige sesión ante acceso directo", async ({ page }) => {
