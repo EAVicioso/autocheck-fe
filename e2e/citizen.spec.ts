@@ -1,9 +1,9 @@
 import { testCedula } from "./fixtures/srs";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { dominicanDay } from "../src/shared/dates/dominican";
+import { dominicanDateTime, dominicanDay } from "../src/shared/dates/dominican";
 import type { CatalogoItem, Inspeccion } from "../src/shared/api/contract.generated";
-import { endpoint, futureSlot, idem, loginPage, prepareInspection } from "./fixtures/fullstack";
+import { authorize, endpoint, freeSlot, futureSlot, idem, loginPage, prepareInspection } from "./fixtures/fullstack";
 
 const fullStack = process.env.AUTOCHECK_E2E_FULLSTACK === "1";
 
@@ -31,25 +31,31 @@ async function createVehicle(page: Page) {
   return plate;
 }
 
-async function selectSlot(page: Page, index = 0) {
-  await page.getByRole("link", { name: "Seleccionar centro" }).first().click();
-  await page.getByLabel("Fecha (Santo Domingo)").fill(dominicanDay(futureSlot(3)));
+async function selectSlot(page: Page, starts?: string) {
+  const center = starts
+    ? page.getByRole("heading", { name: "Centro E2E", exact: true }).locator("..")
+    : page;
+  await center.getByRole("link", { name: "Seleccionar centro" }).first().click();
+  await page.getByLabel("Fecha (Santo Domingo)").fill(dominicanDay(starts ?? futureSlot(3)));
   await page.getByRole("button", { name: "Consultar horarios" }).click();
-  await page.getByRole("list", { name: "Horarios libres" }).getByRole("link").nth(index).click();
+  const slots = page.getByRole("list", { name: "Horarios libres" });
+  const slot = starts ? slots.getByRole("link", { name: dominicanDateTime(starts) }) : slots.getByRole("link");
+  await slot.first().click();
 }
 
 test.beforeEach(async ({ request }) => {
   if (!fullStack) await request.post(endpoint("/__fixture/citizen"), { data: {} });
 });
 
-test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita", async ({ page, browser }, info) => {
+test("PA-03/04/12a crea vehículo, reserva, confirma el pago y cancela la cita", async ({ page, browser, request }, info) => {
   await login(page);
   await page.getByRole("link", { name: "Mis vehículos" }).click();
   await page.getByRole("link", { name: "Registrar vehículo" }).click();
   const plate = await createVehicle(page);
   await expect(page.getByRole("heading", { name: plate, exact: true })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Agendar inspección" }).click();
-  await selectSlot(page, fullStack ? (info.project.name === "mobile-webkit" ? 12 : 10) : 0);
+  const starts = fullStack ? await freeSlot(request, await authorize(request, "citizen"), futureSlot(3)) : undefined;
+  await selectSlot(page, starts);
   await page.getByRole("button", { name: "Simular pago" }).click();
   await expect(page.getByRole("main").getByText("Cita confirmada", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 25000 });
   await page.getByRole("link", { name: "Ver cita" }).click();

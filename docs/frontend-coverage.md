@@ -122,6 +122,8 @@ Next.js y `eslint-config-next` pasan de `16.4.6` a `16.5.0`. La [política de so
 
 Verificación local de esta entrega: tipado, lint, build y contrato generado aprobados. Pasaron 135 pruebas unitarias y 37 E2E de la suite rápida, con un recorrido reservado a la API .NET. La auditoría npm quedó en cero hallazgos. La prueba de axe-core pasó también por separado en los cuatro anchos.
 
+La prueba de reserva selecciona un bloque disponible del centro sembrado. CI ejecuta Chromium de escritorio en dos grupos con instancias separadas para que los recorridos no compartan la cuota de autenticación por IP de la API.
+
 ### Coordinación de los dos PR
 
 1. Fusionar [autocheck-api#19](https://github.com/EAVicioso/autocheck-api/pull/19) y comprobar la migración en staging.
