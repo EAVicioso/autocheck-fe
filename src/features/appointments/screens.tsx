@@ -27,7 +27,7 @@ const bookingUrl = (values: Record<string, string | undefined>) => {
 };
 function idOf(value: unknown) {
   const parsed = uuid.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
+  return parsed.success ? parsed.data.toLowerCase() : undefined;
 }
 function getDate(value: unknown) {
   const parsed = civilDay.safeParse(value);
