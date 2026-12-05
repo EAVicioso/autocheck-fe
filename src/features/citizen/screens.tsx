@@ -79,7 +79,7 @@ export async function ProfileScreen({ edit = false, saved = false }: { edit?: bo
       </div>
       {edit ? <>
         <ProfileForm save={saveProfile.bind(null, user.version)} values={{ nombre: user.nombre, celular: user.celular }} />
-        <Link href={profilePath}>Volver al perfil</Link>
+        <ActionLink secondary href={profilePath}>Volver al perfil</ActionLink>
       </> : <dl className="grid gap-4 sm:grid-cols-2">
         <div><dt className="text-sm text-muted">Correo electrónico</dt><dd className="wrap-anywhere">{user.correo}</dd></div>
         <div><dt className="text-sm text-muted">Cédula</dt><dd>{user.cedula ?? "Sin registrar"}</dd></div>

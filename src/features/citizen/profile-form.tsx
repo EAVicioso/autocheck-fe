@@ -31,11 +31,11 @@ export function ProfileForm({ values, save }: { values: Values; save(values: Val
     <fieldset disabled={formState.isSubmitting || feedback?.kind === "notice"} className="space-y-3">
       <FormField name="nombre" control={control} label="Nombre">{(field) => <Input {...field} autoComplete="name" />}</FormField>
       <FormField name="celular" control={control} label="Celular">{(field) => <Input {...field} type="tel" autoComplete="tel" />}</FormField>
-      <Button type="submit">{formState.isSubmitting ? "Guardando…" : "Guardar perfil"}</Button>
+      <Button type="submit" size="touch">{formState.isSubmitting ? "Guardando…" : "Guardar perfil"}</Button>
     </fieldset>
     {feedback && <AlertBanner variant={feedback.kind}>{feedback.message}</AlertBanner>}
     {actionError && <AlertBanner variant="error">{unconfirmedChange}</AlertBanner>}
-    {feedback?.kind === "notice" && <Button variant="secondary" onClick={() => window.location.reload()}>Editar de nuevo</Button>}
+    {feedback?.kind === "notice" && <Button variant="secondary" size="touch" onClick={() => window.location.reload()}>Editar de nuevo</Button>}
   </form>;
 }
 

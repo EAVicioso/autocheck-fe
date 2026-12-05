@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { limits } from "./fixtures/srs";
+import { loginPage } from "./fixtures/fullstack";
 
 const app = "http://127.0.0.1:" + (process.env.AUTOCHECK_E2E_FRONTEND_PORT ?? "3400");
 const api = "http://127.0.0.1:" + (process.env.AUTOCHECK_E2E_BACKEND_PORT ?? "3401");
@@ -71,16 +72,72 @@ test("el registro admite teclado, objetivos táctiles y WCAG AA en cuatro anchos
     await page.goto("/registro");
     await page.getByLabel("Nombre", { exact: true }).fill("Ciudadano de prueba");
     await page.getByLabel("Cédula", { exact: true }).fill("90000001001");
+    const cedula = page.getByLabel("Cédula", { exact: true });
     const next = page.getByRole("button", { name: "Continuar" });
-    expect((await next.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    for (const control of [cedula, next]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect((await control.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    }
     await scan();
-    await next.press("Enter");
+    await expect(cedula).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Datos de acceso" })).toBeFocused();
     await scan();
-    await page.getByRole("button", { name: "Atrás", exact: true }).press("Enter");
+    const back = page.getByRole("button", { name: "Atrás", exact: true });
+    const submit = page.getByRole("button", { name: "Registrarme", exact: true });
+    for (const control of [back, submit]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect((await control.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    }
+    await back.press("Enter");
     await expect(page.getByRole("heading", { name: "Datos personales" })).toBeFocused();
     await expect(page.getByLabel("Cédula", { exact: true })).toHaveValue("900-0000100-1");
   }
+});
+
+test("perfil legado y edición mantienen accesibilidad en cuatro anchos", async ({ page }) => {
+  test.setTimeout(60_000);
+  await login(page, "ciudadano");
+  await expect(page).toHaveURL("/ciudadano");
+  for (const width of [390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/ciudadano/perfil");
+    const cedula = page.getByText("Cédula", { exact: true });
+    await expect(cedula.locator("..").getByRole("definition")).toHaveText("Sin registrar");
+    for (const [role, name] of [
+      ["link", "Editar perfil"], ["button", "Guardar perfil"],
+    ] as const) {
+      const control = page.getByRole(role, { name, exact: true });
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect((await control.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const result = await new AxeBuilder({ page }).include("main")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(result.violations).toEqual([]);
+      if (role === "link") await control.press("Enter");
+    }
+    const back = page.getByRole("link", { name: "Volver al perfil" });
+    expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await back.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    await back.press("Enter");
+    await expect(page.getByRole("heading", { name: "Mi perfil", exact: true })).toBeVisible();
+  }
+});
+
+test("el login de la matriz espera Retry-After ante la cuota HTTP", async ({ page }) => {
+  const attempts: number[] = [];
+  await page.route("**/api/session/login", async (route) => {
+    attempts.push(performance.now());
+    if (attempts.length > 1) return route.continue();
+    await route.fulfill({ status: 429, headers: { "Retry-After": "1" },
+      json: { codigo: "SOLICITUD_RECHAZADA" } });
+  });
+  await loginPage(page, { correo: "ciudadano@example.invalid", contrasena: "Fixture123" }, true);
+  await expect(page).toHaveURL("/ciudadano");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1] - attempts[0]).toBeGreaterThanOrEqual(1_000);
 });
 
 test("cada entrada protegida exige sesión ante acceso directo", async ({ page }) => {

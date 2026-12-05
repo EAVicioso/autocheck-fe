@@ -41,3 +41,13 @@ Se comparó el resultado con el inventario HTML del proyecto Stitch `11913831292
 Los informes Playwright adjuntan las capturas y el JSON `medidas` en el caso `IH-01 / RS-02`. Los tests de tokens verifican 4,5:1 para el texto y 3:1 para bordes de control. El caso táctil de Chromium verifica objetivos de 44 px para las acciones del inspector. El historial de M presenta el responsable como «No disponible» porque `Regla` carece de ese campo.
 
 Se volvieron a consultar el 4 de diciembre los HTML de alta `2716291170263752888` y `2756779783425218980`, confirmación `14237430520605425295`, perfil `2213695939059046795` y tarjeta `6221555013829360753`. El formulario aplica máscara de cédula, teclado numérico y mensajes por campo. Perfil y administración muestran el documento como dato de lectura. Los campos de tarjeta corresponden a una simulación sin captura según IS-03. Véase [cobertura](../../docs/frontend-coverage.md#cédula-para-cu-0102).
+
+## PR #11 · 5 de diciembre de 2026
+
+Se consultaron en Stitch los dos pasos de registro (`654f5d06e389466d8ef3f703fd68efc2` y
+`2824e329f9d34843bbc4bdbc8d5961db`, HTML `2716291170263752888` y `2756779783425218980`) y
+las vistas de perfil (`4d595f09692d49898db0ad2a60aab4f2` y `86bfda3ab90c4321bd8c615afdd00a25`,
+HTML `2213695939059046795` y `3709125697231449645`). El alta conserva la progresión de
+identificación a acceso. El perfil conserva la cédula de solo lectura según el contrato
+HTTP. La edición usa los controles táctiles del catálogo para guardar, volver al perfil
+y editar de nuevo.
