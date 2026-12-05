@@ -51,11 +51,13 @@ it("valida cada paso y conserva los datos editables hasta enviar el contrato vig
   expect(screen.queryByLabelText("Contraseña")).toBeNull();
 });
 
-it("vuelve a la sección del campo rechazado por la API", async () => {
+it.each([
+  [400, "SOLICITUD_INVALIDA", "Cedula", "Escribe la cédula con el formato XXX-XXXXXXX-X."],
+  [409, "CEDULA_EXISTENTE", "cedula", "La cédula ya está registrada."],
+] as const)("muestra y enfoca el error de campo %s %s", async (status, codigo, field, message) => {
   const user = userEvent.setup();
-  vi.mocked(sessionAction).mockRejectedValue(new SessionActionError(409, {
-    status: 409, codigo: "CEDULA_EXISTENTE", traceId: "fixture",
-    title: "Cédula duplicada", errors: { cedula: ["La cédula ya está registrada."] },
+  vi.mocked(sessionAction).mockRejectedValue(new SessionActionError(status, {
+    status, codigo, traceId: "fixture", title: "Solicitud rechazada", errors: { [field]: [message] },
   }, null));
   render(<RegistrationForm />);
   await user.type(screen.getByLabelText("Nombre"), "Ana");
@@ -64,8 +66,11 @@ it("vuelve a la sección del campo rechazado por la API", async () => {
   await user.type(screen.getByLabelText("Correo electrónico"), "ana@example.test");
   await user.type(screen.getByLabelText("Contraseña"), "Fixture123");
   await user.click(screen.getByRole("button", { name: "Registrarme" }));
-  expect(await screen.findByText("La cédula ya está registrada.")).toBeVisible();
+  expect(await screen.findByText(message)).toBeVisible();
   expect(screen.getByLabelText("Cédula")).toHaveFocus();
+  expect(screen.getByLabelText("Cédula")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Cédula")).toHaveAccessibleDescription(new RegExp(message, "u"));
+  expect(screen.getByRole("alert")).toHaveTextContent("Revisa el campo indicado.");
   expect(screen.getByLabelText("Nombre")).toHaveValue("Ana");
   expect(screen.getByLabelText("Cédula")).toHaveValue(cedula);
 });

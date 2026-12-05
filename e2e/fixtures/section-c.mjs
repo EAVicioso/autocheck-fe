@@ -11,9 +11,10 @@ const centers = new Map([[reportIds.center, { centro: {
   id: reportIds.center, nombre: "Centro de aceptación", direccion: "Santo Domingo", activo: true,
 }, rampas: [{ id: reportIds.rampA, centroId: reportIds.center, nombre: "Rampa con retención", activa: true }],
 horarios: [{ dia: 1, aperturaMinutos: 480, cierreMinutos: 1020 }] }]]);
-export const managedUser = { id: reportIds.inspector, correo: "manuela@example.invalid", nombre: "Manuela Prueba", cedula: "900-0000100-1", celular: "",
+export const managedUser = { id: reportIds.inspector, correo: "manuela@example.invalid", nombre: "Manuela Prueba", celular: "",
   rol: "Ciudadano", permisos: [], centroId: null, activo: true, version: 1, archivadoUtc: null };
 const target = managedUser;
+const targetCedula = "900-0000100-1";
 const rules = [{ id: randomUUID(), version: "inicial", m: 3, vigenciaUtc: "2026-11-25T04:00:00.000Z" }];
 const events = [{
   id: randomUUID(), actorId: null, fechaUtc: "2026-11-26T04:00:00.000Z", operacion: "Consultar",
@@ -74,11 +75,11 @@ export async function sectionC(request, url, actor, readJson) {
   if (url.pathname.startsWith("/api/usuarios")) {
     if (!admin("usuarios.gestionar")) return denied();
     if (route === "GET /api/usuarios") return ok({
-      items: [target].filter((row) => (!query.get("nombre") || row.nombre.includes(query.get("nombre")))
+      items: [{ ...target, cedula: targetCedula }].filter((row) => (!query.get("nombre") || row.nombre.includes(query.get("nombre")))
         && (!query.get("rol") || row.rol === query.get("rol"))), pagina: 1, siguienteCursor: null,
     });
     if (id !== target.id) return problem(404, "RECURSO_NO_ENCONTRADO");
-    if (route === "GET /api/usuarios/" + id) return ok(target);
+    if (route === "GET /api/usuarios/" + id) return ok({ ...target, cedula: targetCedula });
     if (route === "GET /api/usuarios/" + id + "/acceso") {
       const { rol, centroId, permisos, activo, version, archivadoUtc } = target;
       return ok({ usuarioId: id, rol, centroId, permisos, activo, version, archivadoUtc });
@@ -87,7 +88,8 @@ export async function sectionC(request, url, actor, readJson) {
       const body = await readJson(request);
       if (target.version !== body.version) return problem(409, "VERSION_DESACTUALIZADA");
       const previous = { ...target };
-      Object.assign(target, body, { version: target.version + 1 });
+      const { rol, centroId, permisos, activo } = body;
+      Object.assign(target, { rol, centroId, permisos, activo, version: target.version + 1 });
       appendEvent(actor, "CambiarAcceso", "Usuario", previous, { ...target });
       return ok(target);
     }

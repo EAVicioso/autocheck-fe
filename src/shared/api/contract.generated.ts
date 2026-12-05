@@ -1,6 +1,6 @@
 // Generado por npm run contract:generate desde API_CONTRACT.md.
 // Incluye las 57 rutas de negocio. Salud, OpenAPI y Scalar quedan en el handoff.
-// SHA-256 de la fuente normalizada: f5b35b5737c1d32f260df245d57ed6eddda297dd87a3f82ee91f43cc11c90779
+// SHA-256 de la fuente normalizada: bf7351d5035a46c31daec5ae7f520d60f32ca425cc7fb222cfe3e95790fad770
 
 export type UUID = string
 export type Utc = string // ISO 8601 de instante
@@ -24,8 +24,9 @@ export type OffsetPage<T> = Items<T> & { pagina: Int; siguienteCursor: null }
 export type Rol = "Ciudadano" | "Inspector" | "Administrador"
 export type Permiso = "usuarios.gestionar" | "centros.gestionar" | "reglas.gestionar" | "auditoria.consultar"
 export type Session = { accessToken: string; refreshToken: string; expiraUtc: Utc }
-export type Usuario = { id: UUID; correo: string; cedula: string | null; nombre: string; celular: string; rol: Rol; permisos: Permiso[]; centroId: UUID | null; activo: boolean; version: Version; archivadoUtc: Utc | null }
-export type Acceso = Omit<Usuario, "id" | "correo" | "nombre" | "celular"> & { usuarioId: UUID }
+export type UsuarioActualizado = { id: UUID; correo: string; nombre: string; celular: string; rol: Rol; permisos: Permiso[]; centroId: UUID | null; activo: boolean; version: Version; archivadoUtc: Utc | null }
+export type Usuario = UsuarioActualizado & { cedula: string | null }
+export type Acceso = Omit<UsuarioActualizado, "id" | "correo" | "nombre" | "celular"> & { usuarioId: UUID }
 export type VehiculoInput = { matricula: string /* 1–20, ^[A-Za-z0-9-]+$ */; vin: string /* 17, ^[A-HJ-NPR-Za-hj-npr-z0-9]+$ */; anio: Int /* 1900–2100 */; modeloId: UUID /* no vacío */; colorId: UUID /* no vacío */; version?: Version | null }
 export type Vehiculo = Omit<VehiculoInput, "version"> & { id: UUID; version: Version; archivadoUtc: Utc | null }
 export type CatalogoTipo = "marcas" | "modelos" | "colores" | "categorias" | "defectos-categorias-v1" | "defectos-subcategorias-v1"
@@ -72,11 +73,11 @@ export interface Operations {
   /** RegistrarCiudadano · CU-01 / PA-01 / RS-09 */
   "POST /api/auth/registro": {
     input: {
-    body: { correo: Email; contrasena: Password; nombre: string /* 1–120 */; cedula: string /* XXX-XXXXXXX-X */ }
+    body: { correo: Email; contrasena: Password; nombre: string /* 1–120 */; cedula: string /* XXX-XXXXXXX-X, dígitos ASCII */ }
     }
     success: { status: 201; body: { usuarioId: UUID; estado: "PENDIENTE_CONFIRMACION"|"ACTIVA" }; headers: { retryAfter: string | null; location: string | null } }
     errors: Problem
-    errorCodes: { 409: "CORREO_EXISTENTE" }
+    errorCodes: { 400: "SOLICITUD_INVALIDA"; 409: "CORREO_EXISTENTE" | "CEDULA_EXISTENTE" }
   }
   /** IniciarSesion · CU-02 / PA-02 / RS-11 */
   "POST /api/auth/login": {
@@ -140,7 +141,7 @@ export interface Operations {
     input: {
     body: { nombre: string /* 1–120 */; celular: string /* 0–30, no null */; version?: Version | null }
     }
-    success: { status: 200; body: Usuario; headers: { retryAfter: string | null } }
+    success: { status: 200; body: UsuarioActualizado; headers: { retryAfter: string | null } }
     errors: Problem
     errorCodes: { 404: "RECURSO_NO_ENCONTRADO"; 409: "VERSION_DESACTUALIZADA" | "RECURSO_ARCHIVADO" }
   }
@@ -187,7 +188,7 @@ export interface Operations {
     params: Id
     body: { rol: Rol; permisos: Permiso[] /* obligatorio, [] válido */; centroId?: UUID | null; activo: boolean; version?: Version | null }
     }
-    success: { status: 200; body: Usuario; headers: { retryAfter: string | null } }
+    success: { status: 200; body: UsuarioActualizado; headers: { retryAfter: string | null } }
     errors: Problem
     errorCodes: { 404: "RECURSO_NO_ENCONTRADO"; 409: "CAMBIO_PROPIO_NO_PERMITIDO" | "ULTIMO_ADMINISTRADOR" | "ASIGNACIONES_PENDIENTES" | "VERSION_DESACTUALIZADA" | "RECURSO_ARCHIVADO" }
   }

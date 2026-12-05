@@ -44,8 +44,9 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   const correo = "perfil-" + unique + "@example.test";
   const contrasena = actors.citizen.contrasena;
   const name = "Perfil web " + unique;
+  const cedula = testCedula();
   const signup = await request.post(endpoint("/api/auth/registro"), {
-    data: { correo, contrasena, nombre: name, cedula: testCedula() },
+    data: { correo, contrasena, nombre: name, cedula },
   });
   expect(signup.status()).toBe(201);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,6 +77,20 @@ test("el portal guarda un perfil ciudadano y mantiene navegación accesible en m
   await expect(page.getByRole("main").getByText("Perfil actualizado.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("link", { name: "Volver al perfil" }).click();
   await expect(page.getByRole("main").getByText("8095550100", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(cedula, { exact: true }).filter({ visible: true })).toBeVisible();
+  const token = (await page.context().cookies()).find(({ name }) => name === "__Host-autocheck-access");
+  expect(token).toBeDefined();
+  const headers = { Authorization: "Bearer " + token!.value };
+  const profile = await request.get(endpoint("/api/usuarios/me"), { headers });
+  expect(profile.status()).toBe(200);
+  const { version } = await profile.json();
+  const mutation = await request.patch(endpoint("/api/usuarios/me"), {
+    headers, data: { nombre: name + " actualizado", celular: "8095550101", version },
+  });
+  expect(mutation.status()).toBe(200);
+  const updated = await mutation.json();
+  expect(updated).toMatchObject({ nombre: name + " actualizado", celular: "8095550101" });
+  expect(updated).not.toHaveProperty("cedula");
   await menu.click();
   await nav.getByRole("link", { name: "Mis certificados" }).click();
   await expect(page.getByRole("heading", { name: "Mis certificados" })).toBeVisible();

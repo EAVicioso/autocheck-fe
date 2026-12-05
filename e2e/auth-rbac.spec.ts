@@ -5,7 +5,7 @@ import { authorize, endpoint, loginPage } from "./fixtures/fullstack";
 
 type NextTestWindow = Window & { next?: { router?: { push(path: string): void } } };
 
-test("IU-01 permite volver al listado desde el alta habitual de vehículo", async ({ page }, info) => {
+test("IU-01 permite volver al listado de vehículos y consultar el perfil legado", async ({ page }, info) => {
   test.skip(info.project.name === "inspector-tablet-touch", "Entrada del portal ciudadano.");
   await loginPage(page, "citizen");
   await expect(page).toHaveURL("/ciudadano");
@@ -14,6 +14,9 @@ test("IU-01 permite volver al listado desde el alta habitual de vehículo", asyn
   await page.getByRole("link", { name: "Volver" }).click();
   await expect(page).toHaveURL("/ciudadano/vehiculos");
   await expect(page.getByRole("heading", { name: "Mis vehículos" })).toBeVisible();
+  await page.goto("/ciudadano/perfil");
+  const cedula = page.getByRole("main").getByText("Cédula", { exact: true });
+  await expect(cedula.locator("..").getByRole("definition")).toHaveText("Sin registrar");
 });
 
 test("PA-11 rechaza al ciudadano en entradas directas y navegaciones App Router", async ({ page }) => {
@@ -42,6 +45,13 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   const correo = "alta-" + randomUUID() + "@example.test";
   const contrasena = "ñññññññ١";
   const cedula = testCedula();
+  const malformed = await page.request.post(endpoint("/api/auth/registro"), {
+    data: { correo, contrasena, nombre: "Ciudadano E2E", cedula: "٩٠٠-٠٠٠٠١٠٠-١" },
+  });
+  expect(malformed.status()).toBe(400);
+  expect(await malformed.json()).toMatchObject({
+    codigo: "SOLICITUD_INVALIDA", errors: { Cedula: ["Escribe la cédula con el formato XXX-XXXXXXX-X."] },
+  });
   await page.goto("/registro");
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText("Escribe tu nombre.")).toBeVisible();
@@ -61,15 +71,23 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
   await page.getByRole("button", { name: "Registrarme" }).click();
   await expect(page.getByText("Cuenta activa. Ya puedes iniciar sesión.")).toBeVisible();
-  const duplicate = await page.request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Duplicado", cedula } });
+  const duplicate = await page.request.post(endpoint("/api/auth/registro"), { data: { correo, contrasena, nombre: "Duplicado", cedula: testCedula() } });
   expect(duplicate.status()).toBe(409);
+  expect(await duplicate.json()).toMatchObject({ codigo: "CORREO_EXISTENTE" });
   await page.goto("/registro");
   await page.getByLabel("Nombre", { exact: true }).fill("Documento duplicado");
   await page.getByLabel("Cédula", { exact: true }).fill(cedula);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByLabel("Correo electrónico").fill("duplicado-" + correo);
   await page.getByLabel("Contraseña", { exact: true }).fill(contrasena);
+  const duplicateResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/session/registro");
   await page.getByRole("button", { name: "Registrarme" }).click();
+  const conflict = await duplicateResponse;
+  expect(conflict.status()).toBe(409);
+  expect(await conflict.json()).toMatchObject({
+    codigo: "CEDULA_EXISTENTE", errors: { cedula: ["La cédula ya está registrada."] },
+  });
+  expect(await conflict.text()).not.toContain(cedula);
   await expect(page.getByText("La cédula ya está registrada.", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Cédula", { exact: true })).toBeFocused();
   await page.goto("/login");
@@ -78,6 +96,9 @@ test("PA-01 registra la cuenta por la UI y obtiene el perfil ciudadano", async (
   await page.getByLabel("Contraseña", { exact: true }).filter({ visible: true }).fill(contrasena);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
+  const session = await page.request.post("/api/session/perfil", { headers: { Origin: new URL(page.url()).origin } });
+  expect(session.status()).toBe(200);
+  expect(await session.json()).not.toHaveProperty("cedula");
   await page.goto("/ciudadano/perfil");
   await expect(page.getByRole("main").getByText(cedula, { exact: true }).filter({ visible: true })).toBeVisible();
 });
@@ -127,6 +148,9 @@ test("PA-02 / PA-11 protege inspector y admin y autentica con la API real", asyn
 
   if (info.project.name === "desktop-chromium") {
     const citizen = await authorize(request, "citizen");
+    const legacy = await request.get(endpoint("/api/usuarios/me"), { headers: citizen });
+    expect(legacy.status()).toBe(200);
+    expect(await legacy.json()).toHaveProperty("cedula", null);
     const admin = await authorize(request, "admin");
     expect((await request.get(endpoint("/api/usuarios"), { headers: citizen })).status()).toBe(403);
     expect((await request.get(endpoint("/api/usuarios"), { headers: admin })).status()).toBe(200);

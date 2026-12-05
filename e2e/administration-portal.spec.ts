@@ -18,6 +18,10 @@ test("admin cambia el acceso de una cuenta de prueba", async ({ page, request })
   });
   expect(created.status()).toBe(201);
   const { usuarioId } = await created.json();
+  const userUrl = endpoint("/api/usuarios/" + usuarioId);
+  const detail = await request.get(userUrl, { headers: admin });
+  expect(detail.status()).toBe(200);
+  expect(await detail.json()).toHaveProperty("cedula", cedula);
   await loginPage(page, "admin");
   await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Usuarios y roles" }).click();
   await page.getByRole("combobox", { name: "Filtrar por rol" }).selectOption("Ciudadano");
@@ -41,7 +45,19 @@ test("admin cambia el acceso de una cuenta de prueba", async ({ page, request })
   await expect(page.getByRole("main").getByText("Acceso actualizado.", { exact: true }).filter({ visible: true })).toBeVisible();
   const result = await request.get(endpoint("/api/usuarios?activo=false&tamano=20"), { headers: admin });
   expect(result.status()).toBe(200);
-  expect((await result.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: usuarioId, activo: false })]));
+  expect((await result.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ id: usuarioId, activo: false, cedula })]));
+  const access = await request.get(userUrl + "/acceso", { headers: admin });
+  expect(access.status()).toBe(200);
+  const { rol, permisos, centroId, version, ...otherAccess } = await access.json();
+  expect(otherAccess).toMatchObject({ usuarioId, activo: false });
+  expect(otherAccess).not.toHaveProperty("cedula");
+  const mutation = await request.patch(userUrl + "/acceso", {
+    headers: admin, data: { rol, permisos, centroId, version, activo: true },
+  });
+  expect(mutation.status()).toBe(200);
+  const updated = await mutation.json();
+  expect(updated).toMatchObject({ id: usuarioId, activo: true });
+  expect(updated).not.toHaveProperty("cedula");
 });
 
 test("admin asigna cita e inspector encuentra el vehículo por referencia", async ({ page, request }) => {
