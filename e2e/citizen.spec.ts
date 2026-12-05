@@ -204,9 +204,11 @@ test("DF-05 selecciona solo el vehículo activo de un rechazo propio", async ({ 
     await expect(page.getByRole("main").getByRole("alert")
       .filter({ hasText: "El enlace de reinspección es inválido." })).toBeVisible();
   }
-  await page.goto(link + "&vehiculo=" + randomUUID());
-  await expect(page.getByRole("main").getByRole("alert")
-    .filter({ hasText: "La inspección indicada no está disponible para reinspección." })).toBeVisible();
+  for (const invalidVehicle of [randomUUID(), inspection.id]) {
+    await page.goto(link + "&vehiculo=" + invalidVehicle);
+    await expect(page.getByRole("main").getByRole("alert")
+      .filter({ hasText: "La inspección indicada no está disponible para reinspección." })).toBeVisible();
+  }
   await page.goto(link);
   await expect(page.getByRole("main").getByText("Reinspección vinculada al resultado previo.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.goto(link + "&anterior=" + inspection.id.toUpperCase() + "&vehiculo=" + vehicle.id.toUpperCase());
