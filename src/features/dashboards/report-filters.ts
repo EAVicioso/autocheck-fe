@@ -11,7 +11,6 @@ export const reportFilters = z.object({
   rampaId: optionalId,
   inspectorId: optionalId,
   pagina: pageNumber,
-  paginaAlertas: pageNumber,
 }).transform(({ desde = dominicanDay(), hasta = desde, ...rest }) => ({ desde, hasta, ...rest }))
   .refine(({ desde, hasta }) => {
     const duration = Date.parse(hasta) - Date.parse(desde);

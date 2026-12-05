@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./classes";
 
-const control = "w-full min-h-11 rounded-control border border-subtle bg-surface-elevated px-3 py-2 text-primary disabled:opacity-60 aria-invalid:border-status-rejected";
+const control = "w-full min-w-0 min-h-12 rounded-control border border-subtle bg-surface-elevated px-3 py-2 text-primary disabled:cursor-not-allowed disabled:bg-brand-tint/45 aria-invalid:border-status-rejected";
 
 type ButtonProps = Omit<ComponentProps<"button">, "size"> & {
   variant?: "primary" | "secondary" | "danger";
@@ -50,7 +50,7 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
 }
 
 export function Textarea({ className, rows = 3, ...props }: ComponentProps<"textarea">) {
-  return <textarea {...props} rows={rows} className={cn(control, className)} />;
+  return <textarea {...props} rows={rows} className={cn(control, "resize-y", className)} />;
 }
 
 export function Checkbox({ label, className, ...props }: Omit<ComponentProps<"input">, "type"> & { label: ReactNode }) {

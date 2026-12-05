@@ -12,7 +12,7 @@ const statuses = {
 } as const;
 
 export function Badge({ status }: { status: keyof typeof statuses }) {
-  return <span className={cn("inline-flex rounded-control border border-current px-2 py-1 text-sm font-semibold", statuses[status])}>
+  return <span className={cn("inline-flex max-w-full items-center rounded-control border border-current px-2 py-1 text-sm leading-5 font-semibold wrap-anywhere", statuses[status])}>
     {status}
   </span>;
 }

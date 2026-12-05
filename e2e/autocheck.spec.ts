@@ -97,19 +97,19 @@ test("deduplica dos refresh simultáneos y el polling no registra actividad", as
   const access = await accessCookie(page);
   expect(access).not.toBe(stale);
   expect(await setSessionClock(page, access, {})).toMatchObject({ refreshes: 1, activity: 0 });
-  await expect(page.getByRole("button", { name: "Enviar consulta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir asistencia" })).toBeVisible();
 
   await setSessionClock(page, access, { inactiveMs: limits.inactivitySeconds[1] * 1000 });
   await page.clock.fastForward(60_001);
-  await expect(page).toHaveURL("/login");
-  await expect(page.getByRole("button", { name: "Enviar consulta" })).toHaveCount(0);
+  await expect(page).toHaveURL("/sesion-expirada");
+  await expect(page.getByRole("button", { name: "Abrir asistencia" })).toHaveCount(0);
   expect((await page.context().cookies()).some(({ name }) => name === "__Host-autocheck-refresh")).toBe(false);
   expect(await setSessionClock(page, access, {})).toMatchObject({ refreshes: 1, activity: 0 });
 });
 
 test("un canje tardío con cookies antiguas conserva la sesión renovada", async ({ page }) => {
   await login(page, "ciudadano");
-  await expect(page.getByRole("button", { name: "Enviar consulta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir asistencia" })).toBeVisible();
   const access = await accessCookie(page);
   const oldCookies = (await page.context().cookies())
     .filter(({ name }) => name.startsWith("__Host-autocheck-"))
@@ -131,17 +131,31 @@ test("un canje tardío con cookies antiguas conserva la sesión renovada", async
 
 test("la primera interacción tras vencer el JWT registra actividad de la sesión renovada", async ({ page }) => {
   await login(page, "ciudadano");
-  const input = page.getByRole("textbox", { name: "Consulta" });
-  await expect(input).toBeVisible();
+  const launcher = page.getByRole("button", { name: "Abrir asistencia" });
+  await expect(launcher).toBeVisible();
   const stale = await accessCookie(page);
   await setSessionClock(page, stale, { inactiveMs: limits.inactivitySeconds[0] * 1000, expireJwt: true });
 
   const reported = page.waitForResponse((response) => response.url().endsWith("/api/session/actividad"));
-  await input.press("Shift");
+  await launcher.press("Shift");
   expect((await reported).status()).toBe(204);
   const rotated = await accessCookie(page);
   expect(rotated).not.toBe(stale);
   expect(await setSessionClock(page, rotated, {})).toMatchObject({ refreshes: 1, activity: 1 });
+});
+
+test("una actividad expirada devuelve el error sin modificar las cookies", async ({ page }) => {
+  await login(page, "ciudadano");
+  await expect(page.getByRole("button", { name: "Abrir asistencia" })).toBeVisible();
+  const access = await accessCookie(page);
+  await setSessionClock(page, access, { inactiveMs: limits.inactivitySeconds[1] * 1000 });
+
+  const activity = await page.request.post("/api/session/actividad", { headers: { Origin: app } });
+  expect(activity.status()).toBe(401);
+  expect(await activity.json()).toMatchObject({ codigo: "SESION_EXPIRADA" });
+  expect(activity.headers()["set-cookie"]).toBeUndefined();
+  await page.goto("/ciudadano");
+  await expect(page).toHaveURL("/sesion-expirada");
 });
 
 test("el BFF rechaza CSRF y logout revoca y elimina cookies", async ({ page }) => {
@@ -190,7 +204,8 @@ test("conserva el hash del QR y maneja 200, 404 y 409", async ({ page }) => {
 test("asistencia conserva la consulta después de renovar un JWT y exige reintento explícito", async ({ page }) => {
   await login(page, "ciudadano");
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
-  const widget = page.getByRole("complementary", { name: "Asistencia" });
+  await page.getByRole("button", { name: "Abrir asistencia" }).click();
+  const widget = page.getByRole("dialog", { name: "Asistente de AutoCheck" });
   await widget.getByRole("textbox", { name: "Consulta" }).fill("Consulta conservada");
   const stale = await accessCookie(page);
   await setSessionClock(page, stale, { expireJwt: true });
@@ -212,13 +227,14 @@ test("asistencia conserva la consulta después de renovar un JWT y exige reinten
 test("asistencia elimina cookies si el perfil confirma que la sesión expiró", async ({ page }) => {
   await login(page, "ciudadano");
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
-  const widget = page.getByRole("complementary", { name: "Asistencia" });
+  await page.getByRole("button", { name: "Abrir asistencia" }).click();
+  const widget = page.getByRole("dialog", { name: "Asistente de AutoCheck" });
   await widget.getByRole("textbox", { name: "Consulta" }).fill("Consulta sin sesión");
   await setSessionClock(page, await accessCookie(page), { inactiveMs: limits.inactivitySeconds[1] * 1000 });
   const profile = page.waitForResponse((response) => response.url().endsWith("/api/session/perfil") && response.status() === 401);
   await widget.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
   await profile;
-  await expect(page).toHaveURL("/login");
+  await expect(page).toHaveURL("/sesion-expirada");
   await expect.poll(async () => (await page.context().cookies()).filter(({ name }) => name.startsWith("__Host-autocheck-")).length).toBe(0);
 });
 
@@ -226,6 +242,7 @@ test("asistencia muestra la contingencia y cabe en el ancho móvil del esqueleto
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "inspector");
   await expect(page).toHaveURL("/inspector");
+  await page.getByRole("button", { name: "Abrir asistencia" }).click();
   const input = page.getByRole("textbox", { name: "Consulta" });
   await input.fill("Timeout");
   await input.press("Tab");

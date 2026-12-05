@@ -30,7 +30,8 @@ test("PA-08 / PA-11 / PA-12 / PA-13 carga las vistas de administración con la A
 test("PA-09 muestra contingencia exacta y solo reintenta por acción explícita", async ({ page }) => {
   await loginPage(page, "citizen");
   await expect(page.getByRole("heading", { name: "Área ciudadana" })).toBeVisible();
-  const widget = page.getByRole("complementary", { name: "Asistencia" });
+  await page.getByRole("button", { name: "Abrir asistencia" }).click();
+  const widget = page.getByRole("dialog", { name: "Asistente de AutoCheck" });
   await widget.getByRole("textbox", { name: "Consulta" }).fill("Consulta E2E de contingencia");
   await widget.getByRole("button", { name: "Enviar consulta" }).click();
   await expect(widget.getByRole("alert")).toHaveText("El servicio de asistencia no está disponible temporalmente. Intenta de nuevo.");

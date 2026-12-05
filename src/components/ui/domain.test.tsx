@@ -41,3 +41,17 @@ it("asistencia ofrece el literal de contingencia y reenvía solo por acción exp
   await user.click(screen.getByRole("button", { name: "Reintentar consulta" }));
   expect(send).toHaveBeenNthCalledWith(2, { consulta: "Horario" }, expect.any(AbortSignal));
 });
+
+it.each([
+  ["USO_PLATAFORMA", "OK", "Uso de AutoCheck"],
+  ["ITV", "OK", "Inspección técnica vehicular"],
+  ["FUERA_DE_ALCANCE", "FUERA_DE_ALCANCE", "Fuera de alcance"],
+  ["ITV", "INFORMACION_INSUFICIENTE", "Información insuficiente"],
+])("identifica la respuesta de asistencia %s / %s", async (categoria, codigo, label) => {
+  const send = vi.fn().mockResolvedValue({ source: "http", status: 200, reply: { categoria, codigo, respuesta: "Una respuesta." } });
+  const user = userEvent.setup();
+  render(<ChatbotWidget send={send} onUnauthorized={vi.fn()} />);
+  await user.type(screen.getByRole("textbox", { name: "Consulta" }), "Una consulta");
+  await user.click(screen.getByRole("button", { name: "Enviar consulta" }));
+  expect(await screen.findByRole("status")).toHaveTextContent(label);
+});

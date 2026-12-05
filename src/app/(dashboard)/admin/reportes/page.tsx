@@ -1,8 +1,6 @@
 import { PortalPage } from "@/components/ui/layout";
-import { Reports } from "@/features/admin/oversight";
+import { Dashboard } from "@/features/dashboards/dashboard";
 
 export default function Page(props: PageProps<"/admin/reportes">) {
-  return <PortalPage><Content {...props} /></PortalPage>;
+  return <PortalPage><Dashboard search={props.searchParams} /></PortalPage>;
 }
-
-async function Content({ searchParams }: PageProps<"/admin/reportes">) { return <Reports search={await searchParams} />; }

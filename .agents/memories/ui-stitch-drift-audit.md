@@ -24,4 +24,18 @@ Los IDs son recursos del [inventario Stitch](../skills/stitch-mcp-workflow.md#in
 
 Stitch aporta composición. Campos de verificación de identidad, captura de tarjetas, miembros de equipo, borrado de centros o historial persistente de chat requieren respaldo del contrato para incorporarse al producto.
 
+## Verificación de Owner A · 4 de diciembre de 2026
+
 El 4 de diciembre de 2026 se consultaron por Stitch MCP el HTML y las capturas de los pasos de alta y la confirmación. HTML `2716291170263752888`, `2756779783425218980` y `14237430520605425295`. El registro conserva el indicador de progreso y las acciones por paso con los primitivos del repositorio. Las secciones usan los campos que acepta la API y el resultado distingue confirmación por correo de cuenta activa.
+
+## Verificación de Owner C · 4 de diciembre de 2026
+
+Se comparó el resultado con el inventario HTML del proyecto Stitch `11913831292782401288` consolidado el 3 de diciembre. Las mediciones se hicieron sobre el frontend compilado en producción. Chromium usó la API simulada para los casos de geometría. WebKit, Chromium de escritorio y el drawer también se verificaron sobre HTTPS con la API .NET fijada por CI en `1cf7d180e3eff9522ed0ef0e35f8b4c873fc2f3c` y proveedores simulados.
+
+| Ruta y archivo | Referencia Stitch / HTML | Evidencia de navegador |
+| --- | --- | --- |
+| `/ciudadano`, `/inspector` y `/admin` · `src/components/ui/{layout,role-sidebar}.tsx` | `e431bb3b0b464651b56f9e04e7dac8de` / `7214092633840263831`, `452cdaa8bf5c44028afc1ac45d682c1c` / `14566090539212972075`, `dd1dba05e503435da645d879513badd2` / `7421688765282220352` | Capturas a 390, 768, 1024 y 1440 px. A 1024 px y más, carril lateral de 280 px y separación de 24 px. Por debajo, menú de una columna con enlace activo, cierre con Escape y retorno de foco. Se verificó además el ancho CSS de 720 px, equivalente al espacio visible de 1440 px ampliado al 200 %. |
+| `/admin/reportes`, `/admin/centros` y `/admin/auditoria` · `src/features/{dashboards,admin,audit}/` | `dd1dba05e503435da645d879513badd2` / `7421688765282220352`, `a05fcb04e79f4aa689e646997c4983fc` / `2607118061808898665`, `51034cd73cc0419a8244870dbda4fa74` / `14036324164572257784` | Panel de métricas, filtros, tablas con scroll local y contenido de alerta desglosable. Los casos PA-08, PA-12 y PA-13 verifican las vistas y estados del contrato. |
+| `/ciudadano/soporte` · `src/features/assistance/widget-slot.tsx` y `src/components/ui/dialog.tsx` | `f91a33dcfd944be0b48765a73ce630c6` / `110405999866409562` | Panel centrado dentro del carril. Drawer probado a 390 px en WebKit y en Chromium, con foco visible, Tab hacia el compositor, cierre con Escape y retorno al lanzador. |
+
+Los informes Playwright adjuntan las capturas y el JSON `medidas` en el caso `IH-01 / RS-02`. Los tests de tokens verifican 4,5:1 para el texto y 3:1 para bordes de control. El caso táctil de Chromium verifica objetivos de 44 px para las acciones del inspector. El historial de M presenta el responsable como «No disponible» porque `Regla` carece de ese campo.
